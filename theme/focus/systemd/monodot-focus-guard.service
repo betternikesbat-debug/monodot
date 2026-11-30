@@ -1,0 +1,6 @@
+[Unit]
+Description=monodot focus: unlock expired sessions (independent of the daemon)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/monodot-focusd --guard

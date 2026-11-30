@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Focus mode
+Comment=Block games, entertainment, incognito and Tor for a while
+Exec=monodot-focus-ui
+Icon=monodot-start
+Categories=Utility;

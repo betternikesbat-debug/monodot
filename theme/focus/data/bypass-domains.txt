@@ -1,0 +1,12 @@
+# Ways around focus mode: Tor downloads, web proxies, app stores for installing other browsers.
+torproject.org
+tb-manual.torproject.org
+croxyproxy.com
+proxysite.com
+hidester.com
+kproxy.com
+4everproxy.com
+hide.me
+proxyium.com
+flathub.org
+dl.flathub.org

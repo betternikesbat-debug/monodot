@@ -1,0 +1,18 @@
+[Unit]
+Description=monodot focus mode
+After=local-fs.target
+Before=display-manager.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/monodot-focusd
+EnvironmentFile=-/etc/monodot/focus.env
+Restart=always
+RestartSec=2
+# needs: kill user processes, write /etc locks, create a virtual keyboard
+ProtectHome=read-only
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

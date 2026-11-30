@@ -1,0 +1,14 @@
+{
+  "KPlugin": {
+    "Id": "monodotfocus",
+    "Name": "monodot focus",
+    "Description": "Reports the active window to the monodot focus agent",
+    "Authors": [{ "Name": "Monodot" }],
+    "License": "GPL-3.0-or-later",
+    "Version": "1.0",
+    "EnabledByDefault": true
+  },
+  "X-Plasma-API": "javascript",
+  "X-Plasma-MainScript": "code/main.js",
+  "KPackageStructure": "KWin/Script"
+}

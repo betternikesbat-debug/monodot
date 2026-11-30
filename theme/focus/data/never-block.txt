@@ -1,0 +1,22 @@
+# The AI may never block these whole sites (single pages can still be closed).
+google.com
+duckduckgo.com
+bing.com
+wikipedia.org
+github.com
+gitlab.com
+stackoverflow.com
+stackexchange.com
+archlinux.org
+kde.org
+mozilla.org
+python.org
+khanacademy.org
+coursera.org
+edx.org
+youtube.com
+youtu.be
+googlevideo.com
+ytimg.com
+anthropic.com
+claude.ai

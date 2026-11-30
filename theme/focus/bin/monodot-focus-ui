@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Small dialog front-end for monodot-focus (kdialog).
+set -u
+T="focus mode"
+st=$(monodot-focus status --plain 2>/dev/null) || { kdialog --title "$T" --error "The focus service isn't running."; exit 1; }
+
+if [[ $st == off ]]; then
+  choice=$(kdialog --title "$T" --menu "Block games, entertainment, incognito and Tor. Starts now." \
+    30 "30 minutes" 60 "1 hour" 120 "2 hours" 240 "4 hours" pin "Until a PIN is entered (max 12 hours)") || exit 0
+  if [[ $choice == pin ]]; then
+    hours=$(kdialog --title "$T" --menu "Longest it may run" 2 "2 hours" 4 "4 hours" 8 "8 hours" 12 "12 hours") || exit 0
+    p1=$(kdialog --title "$T" --password "PIN (4-12 digits). Give it to someone else:") || exit 0
+    p2=$(kdialog --title "$T" --password "Repeat the PIN:") || exit 0
+    [[ $p1 == "$p2" ]] || { kdialog --title "$T" --error "The PINs differ."; exit 1; }
+    out=$(printf '%s\n' "$p1" | monodot-focus start "${hours}h" --pin-stdin 2>&1)
+  else
+    kdialog --title "$T" --warningcontinuecancel "Focus for $choice minutes. It can't be ended early." || exit 0
+    out=$(monodot-focus start "$choice" 2>&1)
+  fi
+  rc=$?
+  out=$(printf '%s' "$out" | tail -n1)
+  (( rc == 0 )) && kdialog --title "$T" --passivepopup "$out" 4 || kdialog --title "$T" --error "$out"
+else
+  read -r _ secs mode <<<"$st"
+  left="$((secs / 3600))h $(((secs % 3600) / 60))m"
+  if [[ $mode == pin ]]; then
+    pin=$(kdialog --title "$T" --password "Focus is on, $left left. Enter the PIN to end it now:") || exit 0
+    out=$(printf '%s\n' "$pin" | monodot-focus stop --pin-stdin 2>&1 | tail -n1)
+    kdialog --title "$T" --msgbox "$out"
+  else
+    kdialog --title "$T" --msgbox "Focus is on: $left left. It ends by itself."
+  fi
+fi

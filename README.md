@@ -61,6 +61,47 @@ step from the build notes again. It downloads Heroic, the freedesktop 26.08 runt
 - **Laptop with Intel/AMD + NVIDIA graphics:** games start on the integrated GPU. Add `prime-run`
   to the launch options (`prime-run gamemoderun %command%`) to use the NVIDIA GPU.
 
+## Focus mode
+
+Click **focus** on the Game Deck tile (or run `monodot-focus start 2h`). While it runs:
+
+| what | how |
+|---|---|
+| no admin rights | `sudo`, `pkexec`/`run0`, systemd, package installs and clock changes are denied for your account |
+| no incognito | Firefox policy: private browsing off, DNS-over-HTTPS and proxy locked, no new add-ons. Other browsers (Chrome, Brave, Flatpak/tarball Firefox, Tor Browser) are closed on sight |
+| no Tor | Tor processes are killed; torproject.org, web proxies and Flathub are blocked |
+| no games | Steam, Heroic, Lutris, Wine/Proton, emulators are killed; browser-game sites and game stores are blocked |
+| YouTube for learning only | Shorts and the gaming/trending feeds are blocked; each video is judged and closed unless it's clearly educational |
+| AI judge | the active window (app, title, and for Firefox the tab's address) is judged; non-work windows are closed, non-work tabs closed with Ctrl+W |
+
+**Ending it.** A timer session can't be ended early. A PIN session (`--pin`) ends with the PIN, which is
+meant to be held by someone else (a parent, a friend); 5 wrong PINs lock it for 5 minutes. Every session
+ends after 12 hours at most, and an independent timer unlocks expired sessions even if the daemon dies.
+
+**The AI judge** uses Claude when an API key is configured, and built-in rules otherwise:
+
+```bash
+sudo install -m600 /usr/share/monodot-focus/focus.env.example /etc/monodot/focus.env
+```
+
+```bash
+sudoedit /etc/monodot/focus.env
+```
+
+```bash
+sudo systemctl restart monodot-focusd
+```
+
+- Clear cases (Shorts, game sites, Steam, your editor) are decided by rules and never sent anywhere.
+- Ambiguous ones send the **app name, window title and the page's host + path** (no query strings,
+  except a YouTube video id) to the Claude API. Verdicts are cached for 6 hours.
+- Model: `claude-opus-5-5` at low effort. Change `model` in `/etc/monodot/focus.conf`;
+  `claude-haiku-5-5` costs about 40x less per check.
+- Without a key the rules are much weaker: YouTube videos are allowed only when the title looks educational.
+
+**Honest limits.** Anyone with physical access can boot a USB stick, and a determined user can rename
+a game's executable. Focus mode is a strong commitment device, not a security boundary.
+
 ## Known limits
 
 - The installer is UEFI-only and erases the whole disk; it does not dual-boot.

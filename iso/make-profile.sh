@@ -175,7 +175,10 @@ id live >/dev/null 2>&1 && exit 0
 G=$(for g in wheel gamemode audio video input; do getent group $g >/dev/null && printf "%s," $g; done)
 useradd -m -G "${G%,}" -s /bin/bash live
 passwd -d live
-mkdir -p /home/live/Desktop
+mkdir -p /home/live/Desktop /home/live/.config
+# a live session has no password to protect: never lock or blank the screen
+printf '[Daemon]\nAutolock=false\nLockOnResume=false\n' > /home/live/.config/kscreenlockerrc
+printf '[AC][Display]\nTurnOffDisplayWhenIdle=false\nDimDisplayWhenIdle=false\n' > /home/live/.config/powerdevilrc
 cp /usr/share/applications/monodot-install.desktop /home/live/Desktop/
 chmod +x /home/live/Desktop/monodot-install.desktop
 chown -R live:live /home/live
@@ -203,6 +206,11 @@ ln -sf $S/NetworkManager-wait-online.service "$A/etc/systemd/system/network-onli
 ln -sf $S/bluetooth.service "$A/etc/systemd/system/bluetooth.target.wants/bluetooth.service"
 ln -sf $S/bluetooth.service "$A/etc/systemd/system/dbus-org.bluez.service"
 ln -sf $S/systemd-timesyncd.service "$A/etc/systemd/system/multi-user.target.wants/systemd-timesyncd.service"
+# focus mode: root daemon, independent expiry guard, per-session agent
+mkdir -p "$A/etc/systemd/system/timers.target.wants" "$A/etc/systemd/user/graphical-session.target.wants"
+ln -sf $S/monodot-focusd.service "$A/etc/systemd/system/multi-user.target.wants/monodot-focusd.service"
+ln -sf $S/monodot-focus-guard.timer "$A/etc/systemd/system/timers.target.wants/monodot-focus-guard.timer"
+ln -sf /usr/lib/systemd/user/monodot-focus-agent.service "$A/etc/systemd/user/graphical-session.target.wants/monodot-focus-agent.service"
 
 # preinstalled Flatpaks (Heroic → GOG/Epic/Amazon)
 if [ -d /src/work/flatpak/repo ]; then cp -a /src/work/flatpak "$A/var/lib/flatpak"; fi

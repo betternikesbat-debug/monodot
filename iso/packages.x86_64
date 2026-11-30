@@ -97,4 +97,8 @@ noto-fonts
 noto-fonts-emoji
 ttf-liberation
 # --- monodot ---
+kdialog
+python-anthropic
+python-lz4
+python-evdev
 monodot-theme

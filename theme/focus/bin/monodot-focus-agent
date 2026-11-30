@@ -1,0 +1,147 @@
+#!/usr/bin/python3 -I
+"""monodot focus agent (runs in the user's Plasma session).
+
+KWin's monodotfocus script calls WindowChanged() over the session bus whenever the active window or
+its title changes. The agent adds the browser tab's URL (from Firefox's session file), forwards
+everything to the root daemon, shows its notifications and answers its "is X still in front?" checks.
+"""
+import json
+import logging
+import os
+import socket
+import sys
+
+import dbus
+import dbus.mainloop.glib
+import dbus.service
+from gi.repository import GLib
+
+sys.path.insert(0, "/usr/lib/monodot-focus")
+from monodot_focus import enforce  # noqa: E402
+
+SOCK = os.environ.get("MONODOT_FOCUS_SOCK", "/run/monodot-focus.sock")
+BUS_NAME = "org.monodot.FocusAgent"
+BROWSERS = {"firefox", "org.mozilla.firefox"}
+log = logging.getLogger("monodot-focus-agent")
+
+
+class Agent(dbus.service.Object):
+    def __init__(self, bus):
+        super().__init__(bus, "/org/monodot/FocusAgent")
+        self.bus = bus
+        self.sock = None
+        self.buf = b""
+        self.active = False
+        self.window = {"app": "", "title": "", "pid": 0}
+        self.last_sent = None
+        self.home = os.path.expanduser("~")
+        GLib.timeout_add_seconds(20, self.heartbeat)
+        GLib.timeout_add_seconds(3, self.poll_browser)
+        self.connect()
+
+    # ------------------------------------------------------------ daemon link
+    def connect(self) -> bool:
+        try:
+            s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            s.connect(SOCK)
+        except OSError:
+            GLib.timeout_add_seconds(5, self.connect)
+            return False
+        self.sock = s
+        self.buf = b""
+        GLib.io_add_watch(s.fileno(), GLib.IO_IN | GLib.IO_HUP | GLib.IO_ERR, self.on_data)
+        self.send({"cmd": "agent"})
+        return False
+
+    def send(self, obj: dict) -> None:
+        if not self.sock:
+            return
+        try:
+            self.sock.sendall((json.dumps(obj) + "\n").encode())
+        except OSError:
+            self.drop()
+
+    def drop(self) -> None:
+        if self.sock:
+            self.sock.close()
+            self.sock = None
+            GLib.timeout_add_seconds(5, self.connect)
+
+    def on_data(self, fd, cond) -> bool:
+        try:
+            chunk = self.sock.recv(65536) if self.sock else b""
+        except OSError:
+            chunk = b""
+        if not chunk:
+            self.drop()
+            return False
+        self.buf += chunk
+        while b"\n" in self.buf:
+            line, self.buf = self.buf.split(b"\n", 1)
+            try:
+                self.on_event(json.loads(line))
+            except (ValueError, KeyError):
+                pass
+        return True
+
+    def on_event(self, ev: dict) -> None:
+        kind = ev.get("event")
+        if kind == "state":
+            was, self.active = self.active, bool(ev.get("active"))
+            if self.active and not was:
+                self.last_sent = None
+                self.report()
+        elif kind == "notify":
+            self.notify(ev.get("summary", ""), ev.get("body", ""))
+        elif kind == "verify":
+            title = ev.get("title", "")
+            ok = self.window["app"].lower() in BROWSERS and self.window["title"] == title
+            self.send({"cmd": "verify_reply", "id": ev.get("id"), "ok": ok})
+
+    def heartbeat(self) -> bool:
+        self.send({"cmd": "heartbeat"})
+        return True
+
+    # ---------------------------------------------------------------- windows
+    @dbus.service.method(BUS_NAME, in_signature="ssi", out_signature="")
+    def WindowChanged(self, caption, resource_class, pid):
+        self.window = {"app": str(resource_class), "title": str(caption), "pid": int(pid)}
+        self.report()
+
+    def report(self) -> None:
+        if not self.active or not self.window["title"]:
+            return
+        w = dict(self.window)
+        w["url"] = enforce.url_for_title(self.home, w["title"]) if w["app"].lower() in BROWSERS else None
+        key = (w["app"], w["title"], w["url"])
+        if key == self.last_sent:
+            return
+        self.last_sent = key
+        self.send({"cmd": "window", **w})
+
+    def poll_browser(self) -> bool:
+        # single-page sites (YouTube) change the URL without a new window title event
+        if self.active and self.window["app"].lower() in BROWSERS:
+            self.report()
+        return True
+
+    def notify(self, summary: str, body: str) -> None:
+        try:
+            n = dbus.Interface(self.bus.get_object("org.freedesktop.Notifications", "/org/freedesktop/Notifications"),
+                               "org.freedesktop.Notifications")
+            n.Notify("monodot focus", 0, "monodot-start", summary, body, [], {"urgency": dbus.Byte(1)}, 6000)
+        except dbus.DBusException as e:
+            log.warning("notification failed: %s", e)
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    dbus.mainloop.glib.DBusGMainLoop(set_as_default=True)
+    bus = dbus.SessionBus()
+    name = dbus.service.BusName(BUS_NAME, bus, do_not_queue=True)  # noqa: F841 (keeps the name)
+    Agent(bus)
+    GLib.MainLoop().run()
+
+
+if __name__ == "__main__":
+    main()

@@ -8,6 +8,7 @@ BorderSizeAuto=false
 
 [Plugins]
 blurEnabled=false
+monodotfocusEnabled=true
 contrastEnabled=false
 
 [Compositing]

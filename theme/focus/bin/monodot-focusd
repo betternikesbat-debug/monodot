@@ -1,0 +1,269 @@
+#!/usr/bin/python3 -I
+"""monodot focus daemon (root). Socket: /run/monodot-focus.sock, one JSON object per line.
+
+Requests: {"cmd": "status"} | {"cmd": "start", "minutes": N, "pin": "...", "user": "..."}
+          {"cmd": "stop", "pin": "..."} | {"cmd": "agent"}  (then the connection stays open:
+          agent -> {"cmd": "window", ...} / {"cmd": "verify_reply", ...} / {"cmd": "heartbeat"};
+          daemon -> {"event": "state" | "notify" | "verify", ...})
+`monodot-focusd --guard` runs one expiry check and exits (systemd timer, independent of the daemon).
+"""
+import json
+import logging
+import os
+import pwd
+import queue
+import socket
+import socketserver
+import struct
+import sys
+import threading
+import time
+
+sys.path.insert(0, "/usr/lib/monodot-focus")
+from monodot_focus import core, classify, enforce  # noqa: E402
+
+SOCK = os.environ.get("MONODOT_FOCUS_SOCK", "/run/monodot-focus.sock")
+CONF = "/etc/monodot/focus.conf"
+log = logging.getLogger("monodot-focus")
+
+
+def load_conf() -> dict:
+    try:
+        with open(core.P(CONF)) as f:
+            return json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+class Daemon:
+    def __init__(self):
+        self.lock = threading.RLock()
+        self.focus = core.Focus()
+        self.classifier = classify.make_classifier(load_conf())
+        self.rules = enforce.ProcessRules()
+        self.agents: dict[int, "Handler"] = {}       # uid -> live agent connection
+        self.agent_seen: dict[int, float] = {}
+        self.events: "queue.Queue[dict]" = queue.Queue()
+        self.verify_waits: dict[int, tuple[threading.Event, list]] = {}
+        self.verify_seq = 0
+        self.keyboard = None
+        self.started_at = time.time()
+
+    # ------------------------------------------------------------- agents
+    def agent_for_focus_user(self):
+        uid = self.focus.state.get("uid")
+        return self.agents.get(uid) if uid is not None else None
+
+    def notify(self, summary: str, body: str = "") -> None:
+        a = self.agent_for_focus_user()
+        if a:
+            a.send({"event": "notify", "summary": summary, "body": body})
+        log.info("notify: %s %s", summary, body)
+
+    def broadcast_state(self) -> None:
+        st = self.focus.status()
+        for a in list(self.agents.values()):
+            a.send({"event": "state", **st})
+
+    def verify_active(self, title: str) -> bool:
+        a = self.agent_for_focus_user()
+        if not a:
+            return False
+        with self.lock:
+            self.verify_seq += 1
+            seq = self.verify_seq
+            ev = threading.Event()
+            self.verify_waits[seq] = (ev, [False])
+        a.send({"event": "verify", "id": seq, "title": title})
+        ev.wait(1.5)
+        with self.lock:
+            _, box = self.verify_waits.pop(seq, (None, [False]))
+        return bool(box[0])
+
+    # ----------------------------------------------------------- commands
+    def handle(self, req: dict, uid: int, handler) -> dict:
+        cmd = req.get("cmd")
+        with self.lock:
+            if cmd == "status":
+                return {"ok": True, **self.focus.status()}
+            if cmd == "start":
+                st = self.focus.start(uid, int(req.get("minutes", 0)), req.get("pin"), req.get("user"))
+                self._on_start()
+                # Firefox reads its policies only at startup: a running one would keep private browsing
+                if enforce.kill_browsers(self.focus.state["uid"]):
+                    self.notify("Firefox was closed to switch on focus rules", "open it again to keep working")
+                return {"ok": True, **st}
+            if cmd == "stop":
+                st = self.focus.stop(uid, req.get("pin"))
+                self.keyboard = None
+                self.broadcast_state()
+                return {"ok": True, **st}
+        if cmd == "agent":
+            self.agents[uid] = handler
+            self.agent_seen[uid] = time.time()
+            handler.send({"event": "state", **self.focus.status()})
+            return None
+        if cmd == "heartbeat":
+            self.agent_seen[uid] = time.time()
+            return None
+        if cmd == "window":
+            if self.focus.active and uid == self.focus.state.get("uid"):
+                self.events.put({"app": str(req.get("app", ""))[:100], "title": str(req.get("title", ""))[:400],
+                                 "pid": int(req.get("pid") or 0), "url": req.get("url") or None})
+            return None
+        if cmd == "verify_reply":
+            with self.lock:
+                w = self.verify_waits.get(int(req.get("id", -1)))
+                if w:
+                    w[1][0] = bool(req.get("ok"))
+                    w[0].set()
+            return None
+        return {"ok": False, "error": f"unknown command {cmd!r}"}
+
+    def _on_start(self) -> None:
+        try:
+            self.keyboard = enforce.Keyboard()
+        except Exception as e:  # no /dev/uinput or python-evdev: blocked tabs get a warning instead
+            log.warning("virtual keyboard unavailable (%s); browser tabs can't be closed", e)
+            self.keyboard = None
+        self.broadcast_state()
+        self.sweep()
+
+    # ---------------------------------------------------------- enforcement
+    def sweep(self) -> None:
+        if not self.focus.active:
+            return
+        for pid, comm, why in enforce.sweep(self.focus.state["uid"], self.rules):
+            self.notify("blocked during focus", f"{comm} was closed ({why})")
+
+    def judge_loop(self) -> None:
+        while True:
+            ev = self.events.get()
+            # coalesce: only the newest window matters
+            try:
+                while True:
+                    ev = self.events.get_nowait()
+            except queue.Empty:
+                pass
+            if not self.focus.active:
+                continue
+            try:
+                self._judge(ev)
+            except Exception:
+                log.exception("judging window failed")
+
+    def _judge(self, ev: dict) -> None:
+        app, title, url, pid = ev["app"], ev["title"], ev["url"], ev["pid"]
+        v = self.classifier.classify(app, title, url)
+        log.info("judge [%s] %s | %s | %s -> %s (%s: %s)", v.source, app, title[:80], url or "-",
+                 v.action, v.scope, v.reason)
+        if v.action != "block":
+            return
+        uid = self.focus.state["uid"]
+        if v.scope == "site":
+            host = classify.host_of(url)
+            if host and self.focus.add_domain(host.removeprefix("www.")):
+                log.info("blocked domain %s", host)
+        if app.lower() in classify.BROWSERS:
+            page = title.split(" — ")[0].split(" - Mozilla Firefox")[0]
+            if self.keyboard and self.verify_active(title):
+                self.keyboard.close_tab()
+                self.notify("tab closed: not productive", f"{page[:80]}\n{v.reason}")
+            elif not self.keyboard:
+                self.notify("not productive", f"{page[:80]}\n{v.reason}")
+        elif pid and enforce.kill_pid(pid, uid):
+            self.notify("app closed: not productive", f"{title[:80]}\n{v.reason}")
+
+    def enforce_loop(self) -> None:
+        n = 0
+        while True:
+            time.sleep(2)
+            n += 1
+            try:
+                with self.lock:
+                    owner = self.agents.get(self.focus.state.get("uid", -1))
+                    if n % 5 == 0 and self.focus.tick():
+                        self.keyboard = None
+                        self.broadcast_state()
+                        if owner:
+                            owner.send({"event": "notify", "summary": "focus mode is over",
+                                        "body": "everything is unlocked"})
+                    if not self.focus.active:
+                        continue
+                self.sweep()
+                uid = self.focus.state["uid"]
+                # fail closed: without the agent the AI can't see the browser, so the browser goes
+                if time.time() - max(self.agent_seen.get(uid, 0), self.started_at) > 90:
+                    if enforce.kill_browsers(uid):
+                        log.warning("focus agent not running: closed the browser")
+            except Exception:
+                log.exception("enforcement pass failed")
+
+
+class Handler(socketserver.StreamRequestHandler):
+    daemon_ref: Daemon = None
+
+    def setup(self):
+        super().setup()
+        self.wlock = threading.Lock()
+        creds = self.request.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+        self.pid, self.uid, _ = struct.unpack("3i", creds)
+
+    def send(self, obj: dict) -> None:
+        try:
+            with self.wlock:
+                self.wfile.write((json.dumps(obj) + "\n").encode())
+                self.wfile.flush()
+        except OSError:
+            pass
+
+    def handle(self):
+        d = self.daemon_ref
+        for raw in self.rfile:
+            if len(raw) > 16384:
+                break
+            try:
+                req = json.loads(raw)
+                reply = d.handle(req, self.uid, self)
+            except core.FocusError as e:
+                reply = {"ok": False, "error": str(e)}
+            except (ValueError, TypeError, KeyError) as e:
+                reply = {"ok": False, "error": f"bad request: {e}"}
+            if reply is not None:
+                self.send(reply)
+        if d.agents.get(self.uid) is self:
+            del d.agents[self.uid]
+
+
+class Server(socketserver.ThreadingMixIn, socketserver.UnixStreamServer):
+    daemon_threads = True
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    if "--guard" in sys.argv:
+        changed = core.Focus().tick()
+        log.info("guard: %s", "unlocked an expired session" if changed else "nothing to do")
+        return
+    if os.geteuid() != 0 and core.ROOT == "/":
+        sys.exit("monodot-focusd must run as root")
+    d = Daemon()
+    d.focus.tick()
+    if d.focus.active:
+        d.focus.apply()
+        d._on_start()
+    Handler.daemon_ref = d
+    try:
+        os.unlink(SOCK)
+    except FileNotFoundError:
+        pass
+    srv = Server(SOCK, Handler)
+    os.chmod(SOCK, 0o666)
+    threading.Thread(target=d.judge_loop, daemon=True).start()
+    threading.Thread(target=d.enforce_loop, daemon=True).start()
+    log.info("monodot-focusd ready (focus %s)", "on" if d.focus.active else "off")
+    srv.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

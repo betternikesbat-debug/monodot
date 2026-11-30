@@ -1,17 +1,20 @@
 # Maintainer: Monodot
 pkgname=monodot-theme
-pkgver=1.0.1
+pkgver=1.1.0
 pkgrel=1
 pkgdesc="Monodot desktop: monochrome dot-matrix Plasma 6 theme, widgets, login, boot splash and gaming defaults"
 arch=('any')
 license=('GPL-3.0-or-later' 'OFL-1.1' 'CC-BY-SA-4.0')
 depends=('plasma-desktop' 'plasma5support' 'libksysguard' 'ksystemstats' 'sddm' 'plymouth'
-         'inter-font' 'ttf-jetbrains-mono' 'breeze' 'konsole' 'gamemode' 'zram-generator')
-optdepends=('mangohud: themed in-game HUD' 'steam: Steam client' 'flatpak: Heroic (GOG/Epic) launcher')
+         'inter-font' 'ttf-jetbrains-mono' 'breeze' 'konsole' 'gamemode' 'zram-generator'
+         # focus mode
+         'python' 'python-dbus' 'python-gobject' 'python-evdev' 'python-lz4' 'kdialog' 'sudo' 'polkit')
+optdepends=('mangohud: themed in-game HUD' 'steam: Steam client' 'flatpak: Heroic (GOG/Epic) launcher'
+            'python-anthropic: AI judge for focus mode (needs an API key)')
 install=monodot-theme.install
 backup=('etc/xdg/kdeglobals' 'etc/xdg/kwinrc' 'etc/xdg/breezerc' 'etc/xdg/plasmarc' 'etc/xdg/ksplashrc'
         'etc/xdg/kscreenlockerrc' 'etc/xdg/kcminputrc' 'etc/xdg/konsolerc' 'etc/xdg/baloofilerc'
-        'etc/xdg/MangoHud/MangoHud.conf' 'etc/sddm.conf.d/10-monodot.conf')
+        'etc/xdg/MangoHud/MangoHud.conf' 'etc/sddm.conf.d/10-monodot.conf' 'etc/monodot/focus.conf')
 _src="$startdir/../../theme"
 
 package() {
@@ -36,5 +39,18 @@ package() {
   install -Dm644 zram/zram-generator.conf -t "$pkgdir/usr/lib/systemd"
   install -Dm755 bin/monodot-install -t "$pkgdir/usr/bin"
   install -Dm644 applications/monodot-install.desktop -t "$s/applications"
+
+  # ---- focus mode ----
+  local f=focus
+  install -Dm644 $f/lib/monodot_focus/*.py -t "$pkgdir/usr/lib/monodot-focus/monodot_focus"
+  install -Dm755 $f/bin/monodot-focusd $f/bin/monodot-focus $f/bin/monodot-focus-agent $f/bin/monodot-focus-ui -t "$pkgdir/usr/bin"
+  install -Dm644 $f/data/*.txt $f/focus.env.example -t "$s/monodot-focus"
+  install -Dm644 $f/focus.conf -t "$pkgdir/etc/monodot"
+  install -Dm644 $f/systemd/monodot-focusd.service $f/systemd/monodot-focus-guard.service \
+                 $f/systemd/monodot-focus-guard.timer -t "$pkgdir/usr/lib/systemd/system"
+  install -Dm644 $f/systemd/monodot-focus-agent.service -t "$pkgdir/usr/lib/systemd/user"
+  install -Dm644 $f/monodot-focus.desktop -t "$s/applications"
+  install -Dm644 $f/modules-uinput.conf "$pkgdir/usr/lib/modules-load.d/monodot-uinput.conf"
+  install -d "$s/kwin/scripts" && cp -r --no-preserve=ownership $f/kwin/monodotfocus "$s/kwin/scripts/"
   find "$pkgdir" -type d -exec chmod 755 {} +
 }

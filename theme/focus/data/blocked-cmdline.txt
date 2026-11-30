@@ -1,0 +1,19 @@
+# Substrings of the full command line (case-insensitive) killed during focus.
+com.valvesoftware.steam
+com.heroicgameslauncher.hgl
+net.lutris.lutris
+org.torproject
+torbrowser
+tor-browser
+steamapps/common
+/steam/ubuntu12
+.exe
+/proton
+org.prismlauncher
+com.mojang
+org.chromium.chromium
+com.google.chrome
+com.brave.browser
+io.gitlab.librewolf
+org.mozilla.firefox
+one.ablaze.floorp

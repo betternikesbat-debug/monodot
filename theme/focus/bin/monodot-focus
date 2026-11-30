@@ -1,0 +1,97 @@
+#!/usr/bin/python3 -I
+"""monodot-focus: turn focus mode on and off.
+
+  monodot-focus start 2h          timer: can't be ended early
+  monodot-focus start 3h --pin    ends early only with a PIN (for a parent or a friend to hold)
+  monodot-focus stop [--pin]
+  monodot-focus status [--plain]
+"""
+import argparse
+import getpass
+import json
+import os
+import re
+import socket
+import sys
+
+SOCK = os.environ.get("MONODOT_FOCUS_SOCK", "/run/monodot-focus.sock")
+
+
+def call(req: dict) -> dict:
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        s.connect(SOCK)
+    except OSError:
+        sys.exit("focus service is not running (systemctl status monodot-focusd)")
+    s.sendall((json.dumps(req) + "\n").encode())
+    data = b""
+    while not data.endswith(b"\n"):
+        chunk = s.recv(4096)
+        if not chunk:
+            break
+        data += chunk
+    return json.loads(data or b"{}")
+
+
+def minutes(text: str) -> int:
+    m = re.fullmatch(r"\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m?)?\s*", text.lower())
+    if not m or not (m.group(1) or m.group(2)):
+        raise argparse.ArgumentTypeError("use e.g. 45, 45m, 2h or 1h30m")
+    return int(m.group(1) or 0) * 60 + int(m.group(2) or 0)
+
+
+def fmt(sec: int) -> str:
+    h, m = divmod(sec // 60, 60)
+    return f"{h}h {m:02d}m" if h else f"{m}m"
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(prog="monodot-focus", description="monodot focus mode")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("start")
+    s.add_argument("duration", type=minutes)
+    s.add_argument("--pin", action="store_true", help="allow ending early with a PIN")
+    s.add_argument("--pin-stdin", action="store_true", help="read the PIN from standard input")
+    s.add_argument("--user", help="(root only) start focus for this user")
+    t = sub.add_parser("stop")
+    t.add_argument("--pin", action="store_true")
+    t.add_argument("--pin-stdin", action="store_true")
+    st = sub.add_parser("status")
+    st.add_argument("--plain", action="store_true", help="one line: 'off' or 'on <seconds> <mode>'")
+    a = ap.parse_args()
+
+    if a.cmd == "status":
+        r = call({"cmd": "status"})
+        if a.plain:
+            print(f"on {r['remaining']} {r['mode']}" if r.get("active") else "off")
+        elif r.get("active"):
+            how = "PIN or timer" if r["mode"] == "pin" else "timer only"
+            print(f"focus: on for {r['user']}, {fmt(r['remaining'])} left (ends by {how})")
+        else:
+            print("focus: off")
+        return
+
+    req = {"cmd": a.cmd}
+    if a.cmd == "start":
+        req["minutes"] = a.duration
+        if a.user:
+            req["user"] = a.user
+        if a.pin_stdin:
+            req["pin"] = sys.stdin.readline().strip()
+        elif a.pin:
+            p1 = getpass.getpass("PIN (4-12 digits, give it to someone else): ")
+            if p1 != getpass.getpass("repeat PIN: "):
+                sys.exit("PINs differ")
+            req["pin"] = p1
+    elif a.cmd == "stop" and a.pin_stdin:
+        req["pin"] = sys.stdin.readline().strip()
+    elif a.cmd == "stop" and a.pin:
+        req["pin"] = getpass.getpass("PIN: ")
+    r = call(req)
+    if not r.get("ok"):
+        sys.exit(f"focus: {r.get('error', 'failed')}")
+    print(f"focus: on, {fmt(r['remaining'])}" if r.get("active") else "focus: off")
+
+
+if __name__ == "__main__":
+    main()
