@@ -16,7 +16,7 @@ Lutris, gamescope, MangoHud and GameMode.
 | Steam        | native `steam` package (Proton picked per game in Steam)                            |
 | GOG          | **Heroic** Flatpak, preinstalled. GOG has not released a Linux Galaxy client; one is announced for 2027 |
 | other stores | Lutris (Battle.net, EA, Ubisoft, emulators)                                         |
-| tuning       | gamescope, MangoHud (themed), GameMode, `vm.max_map_count` raised                    |
+| tuning       | gamescope, MangoHud (themed), GameMode, zram swap (zstd), split-lock penalty off, `vm.max_map_count` raised, Baloo file indexing off |
 
 ## The design (see `DESIGN.md`)
 
@@ -27,7 +27,7 @@ Lutris, gamescope, MangoHud and GameMode.
   - `org.monodot.dotclock`: dot-matrix clock tile with a blinking red colon.
   - `org.monodot.systile`: CPU, memory and battery as dot meters; the last dot turns red when hot.
   - `org.monodot.gamedeck`: one-tap tiles for Steam, Big Picture, Heroic (GOG/Epic) and Lutris.
-  - `org.monodot.signal`: the panel dot that pulses red while GameMode is on.
+  - `org.monodot.signal`: the panel dot that turns red while GameMode is on. It is read over D-Bus and is steady, not animated, so it costs nothing mid-game.
 - Login (SDDM), boot splash (Plymouth), KSplash, Konsole, MangoHud and wallpapers are all matched.
 
 ## Build
@@ -50,6 +50,7 @@ step from the build notes again. It downloads Heroic, the freedesktop 26.08 runt
 1. Write the ISO to a USB stick (`dd`, Ventoy or Fedora Media Writer) and boot it with **UEFI**.
 2. The live session logs in automatically. Double-click **Install Monodot** on the desktop.
 3. The installer copies the live image to the chosen disk (offline, no download), creates your user, and installs systemd-boot.
+   The USB stick you booted from (plain `dd`, Ventoy or copy-to-RAM) and any disk with something mounted are never offered.
 
 ## Gaming tips
 
@@ -61,9 +62,11 @@ step from the build notes again. It downloads Heroic, the freedesktop 26.08 runt
 ## Known limits
 
 - The installer is UEFI-only and erases the whole disk; it does not dual-boot.
+- **Secure Boot must be off.** The ISO and the installed systemd-boot are not signed.
+- File search (Baloo) is off by default so it doesn't index game libraries; turn it on in System Settings → Search.
 - NVIDIA cards older than Turing (GTX 16 / RTX 20) are not supported by the open driver. Boot those with "safe graphics" and switch to `nouveau`.
 - Steam itself downloads about 300 MB on first launch, so it needs a network connection.
-- The live ISO is large (about 5 GB) because Heroic's Flatpak runtimes are preinstalled.
+- The live ISO is large (4.2 GB) because Heroic's Flatpak runtimes are preinstalled.
 
 ## Licences
 

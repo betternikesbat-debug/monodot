@@ -31,10 +31,12 @@ PlasmoidItem {
         onNewData: (src, data) => {
             const v = parseInt(data["stdout"]);
             root.battery = isNaN(v) ? -1 : v;
+            if (root.battery < 0) batteryPoll.running = false;   // desktop PC: no battery, stop asking
             disconnectSource(src);
         }
     }
     Timer {
+        id: batteryPoll
         interval: 30000; running: true; repeat: true; triggeredOnStart: true
         onTriggered: sh.connectSource("cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -n1")
     }

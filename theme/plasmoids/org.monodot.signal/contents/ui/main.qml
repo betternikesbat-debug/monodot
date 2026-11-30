@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
-import org.kde.plasma.plasma5support as P5Support
+import org.kde.plasma.workspace.dbus as DBus
 import org.kde.kirigami as Kirigami
 
 PlasmoidItem {
@@ -20,17 +20,30 @@ PlasmoidItem {
     toolTipSubText: "launch games with  gamemoderun %command%  to light the dot"
     Plasmoid.status: PlasmaCore.Types.ActiveStatus
 
-    P5Support.DataSource {
-        id: sh
-        engine: "executable"
-        onNewData: (src, data) => {
-            root.live = String(data["stdout"]).indexOf("is active") !== -1;
-            disconnectSource(src);
-        }
+    // GameMode is queried over D-Bus, and only while its daemon is on the bus:
+    // no process per poll, and the daemon is never auto-started just to ask.
+    DBus.DBusServiceWatcher {
+        id: gamemode
+        busType: DBus.BusType.Session
+        watchedService: "com.feralinteractive.GameMode"
+        onRegisteredChanged: if (!registered) root.live = false
     }
     Timer {
-        interval: 3000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: sh.connectSource("gamemoded -s 2>/dev/null")
+        interval: 2000; repeat: true; triggeredOnStart: true
+        running: gamemode.registered
+        onTriggered: DBus.SessionBus.asyncCall({
+                service: "com.feralinteractive.GameMode",
+                path: "/com/feralinteractive/GameMode",
+                iface: "org.freedesktop.DBus.Properties",
+                member: "Get",
+                arguments: [new DBus.string("com.feralinteractive.GameMode"), new DBus.string("ClientCount")]
+            },
+            reply => {
+                let v = reply.value;
+                if (v && v.value !== undefined) v = v.value;   // unwrap the D-Bus variant
+                root.live = Number(v) > 0;
+            },
+            () => root.live = false)
     }
 
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
@@ -45,13 +58,8 @@ PlasmoidItem {
             anchors.centerIn: parent
             width: root.live ? 10 : 8; height: width; radius: width / 2
             color: root.live ? root.cSignal : root.cAsh
+            // steady, not pulsing: an endless animation would repaint the panel every frame mid-game
             Behavior on color { ColorAnimation { duration: 200; easing.type: Easing.OutCubic } }
-            SequentialAnimation on opacity {
-                running: root.live; loops: Animation.Infinite
-                NumberAnimation { to: 0.35; duration: 900; easing.type: Easing.InOutSine }
-                NumberAnimation { to: 1.0;  duration: 900; easing.type: Easing.InOutSine }
-                onRunningChanged: if (!running) dot.opacity = 1
-            }
         }
     }
 }

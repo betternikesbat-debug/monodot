@@ -1,0 +1,5 @@
+# File indexing off by default: Baloo would otherwise crawl Steam/Heroic libraries
+# (hundreds of GB) in the background, competing with games for disk and CPU.
+# Re-enable in System Settings > Search > File Search.
+[Basic Settings]
+Indexing-Enabled=false

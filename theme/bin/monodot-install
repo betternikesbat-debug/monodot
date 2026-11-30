@@ -6,7 +6,9 @@ set -euo pipefail
 RED=$'\e[38;2;228;32;44m'; ASH=$'\e[38;2;140;140;136m'; B=$'\e[1m'; R=$'\e[0m'
 say()  { printf '%s\n' "${ASH}·${R} $*"; }
 die()  { printf '%s\n' "${RED}●${R} $*" >&2; exit 1; }
-ask()  { local p="$1" d="${2:-}" v; read -rp "$(printf '%s' "${B}${p}${R}${d:+ ${ASH}[$d]${R}}: ")" v; printf '%s' "${v:-$d}"; }
+ask()  { local p="$1" d="${2:-}" v; read -rp "$(printf '%s' "${B}${p}${R}${d:+ ${ASH}[$d]${R}}: ")" v || die "input closed."; printf '%s' "${v:-$d}"; }
+# ask_valid PROMPT DEFAULT REGEX HINT — re-asks until the answer matches
+ask_valid() { local v; while :; do v=$(ask "$1" "$2") || exit 1; [[ $v =~ $3 ]] && { printf '%s' "$v"; return; }; say "$4" >&2; done; }
 
 [[ $EUID -eq 0 ]] || die "run as root:  sudo monodot-install"
 [[ -d /sys/firmware/efi/efivars ]] || die "this installer needs UEFI boot (legacy BIOS installs are not supported)."
@@ -16,27 +18,50 @@ SRC=/run/archiso/airootfs
 
 printf '\n%s\n\n' "${B}monodot${R} ${RED}●${R} ${ASH}installer${R}"
 
+# Unmount the target on any failure so a re-run starts clean.
+cleanup() { local rc=$?; if (( rc != 0 )) && mountpoint -q /mnt; then sync; umount -R /mnt 2>/dev/null || true; fi; }
+trap cleanup EXIT
+
 # ---- disk ----
-mapfile -t DISKS < <(lsblk -dpno NAME,SIZE,MODEL,TYPE | awk '$NF=="disk" && $1 !~ /loop|sr|zram/ {NF--; print}')
-((${#DISKS[@]})) || die "no disks found."
+# A disk is never offered if it holds the live medium (dd'd ISO, Ventoy) or anything mounted.
+protected_disk() {
+  local d=$1 node live
+  # anything mounted or swapped on from this disk?
+  lsblk -nlo MOUNTPOINTS "$d" 2>/dev/null | grep -qE '^(/|\[SWAP\])' && return 0
+  # live-medium labels, read from the devices themselves (no reliance on the udev cache)
+  while read -r node; do
+    [[ "$(blkid -s LABEL -o value "$node" 2>/dev/null)" =~ ^(MONODOT_|Ventoy$|VTOYEFI$) ]] && return 0
+  done < <(lsblk -nlpo NAME "$d" 2>/dev/null)
+  live=$(findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null || true)
+  [[ -n $live ]] && [[ "$(lsblk -no PKNAME "$live" 2>/dev/null | head -n1)" == "${d#/dev/}" || $live == "$d" ]] && return 0
+  return 1
+}
+DISKS=()
+while IFS= read -r line; do
+  protected_disk "${line%% *}" || DISKS+=("$line")
+done < <(lsblk -dpno NAME,SIZE,MODEL,TYPE | awk '$NF=="disk" && $1 !~ /loop|sr|zram/ {NF--; print}')
+((${#DISKS[@]})) || die "no installable disks found (the live USB and mounted disks are hidden)."
 for i in "${!DISKS[@]}"; do printf '  %s%2d%s  %s\n' "$B" "$((i+1))" "$R" "${DISKS[$i]}"; done
-n=$(ask "install to disk number" 1)
-[[ $n =~ ^[0-9]+$ ]] && (( n >= 1 && n <= ${#DISKS[@]} )) || die "invalid choice."
+while :; do
+  n=$(ask_valid "install to disk number" 1 '^[0-9]+$' "type the number shown at the left.")
+  (( n >= 1 && n <= ${#DISKS[@]} )) && break; say "no disk $n." >&2
+done
 DISK=$(awk '{print $1}' <<<"${DISKS[$((n-1))]}")
-[[ "$(findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null || true)" == "$DISK"* ]] && die "$DISK is the live medium."
+protected_disk "$DISK" && die "$DISK is in use or is the live medium."
 
 # ---- identity ----
-USERNAME=$(ask "user name" player)
-[[ $USERNAME =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "user name must be lowercase letters, digits, - or _."
+USERNAME=$(ask_valid "user name" player '^[a-z_][a-z0-9_-]{0,31}$' "lowercase letters, digits, - or _ (max 32).")
 while :; do
-  read -rsp "$(printf '%s' "${B}password${R}: ")" PW1; echo
-  read -rsp "$(printf '%s' "${B}repeat${R}: ")" PW2; echo
+  read -rsp "$(printf '%s' "${B}password${R}: ")" PW1 || die "input closed."; echo
+  read -rsp "$(printf '%s' "${B}repeat${R}: ")" PW2 || die "input closed."; echo
   [[ -n $PW1 && $PW1 == "$PW2" ]] && break; say "passwords empty or different — again."
 done
-HOST=$(ask "computer name" monodot)
+HOST=$(ask_valid "computer name" monodot '^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$' "letters, digits and - only (max 63).")
 TZ_CUR=$(timedatectl show -p Timezone --value 2>/dev/null || echo UTC)
-TZONE=$(ask "time zone" "$TZ_CUR")
-[[ -f /usr/share/zoneinfo/$TZONE ]] || die "unknown time zone: $TZONE"
+while :; do
+  TZONE=$(ask_valid "time zone" "$TZ_CUR" '^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$' "e.g. Europe/Warsaw or America/New_York.")
+  [[ -f /usr/share/zoneinfo/$TZONE ]] && break; say "unknown time zone: $TZONE" >&2
+done
 
 printf '\n%s\n' "${RED}●${R} ${B}everything on $DISK will be erased.${R}"
 [[ "$(ask "type ERASE to continue")" == "ERASE" ]] || die "cancelled."
@@ -66,6 +91,7 @@ rm -f /mnt/etc/sddm.conf.d/zz-live-autologin.conf \
       /mnt/etc/sudoers.d/10-live \
       /mnt/etc/systemd/system/multi-user.target.wants/monodot-live-setup.service \
       /mnt/etc/systemd/system/monodot-live-setup.service \
+      /mnt/usr/local/bin/monodot-live-setup \
       /mnt/usr/share/applications/monodot-install.desktop
 cat > /mnt/etc/mkinitcpio.d/linux.preset <<'EOF'
 ALL_kver="/boot/vmlinuz-linux"
@@ -75,7 +101,7 @@ fallback_image="/boot/initramfs-linux-fallback.img"
 fallback_options="-S autodetect"
 EOF
 cat > /mnt/etc/mkinitcpio.conf.d/monodot.conf <<'EOF'
-HOOKS=(base udev plymouth autodetect microcode modconf kms keyboard keymap consolefont block filesystems fsck)
+HOOKS=(base udev plymouth autodetect microcode modconf kms keyboard keymap block filesystems fsck)
 EOF
 genfstab -U /mnt > /mnt/etc/fstab
 rm -f /mnt/etc/machine-id && systemd-machine-id-setup --root=/mnt >/dev/null
@@ -83,18 +109,19 @@ rm -f /mnt/etc/machine-id && systemd-machine-id-setup --root=/mnt >/dev/null
 # ---- configure ----
 ROOT_UUID=$(blkid -s UUID -o value "${P}2")
 say "configuring"
-arch-chroot /mnt /bin/bash -e <<CHROOT
-echo "$HOST" > /etc/hostname
-ln -sf "/usr/share/zoneinfo/$TZONE" /etc/localtime
+# values travel as environment variables, never spliced into the script text
+arch-chroot /mnt env MD_HOST="$HOST" MD_TZ="$TZONE" MD_USER="$USERNAME" /bin/bash -e <<'CHROOT'
+echo "$MD_HOST" > /etc/hostname
+ln -sf "/usr/share/zoneinfo/$MD_TZ" /etc/localtime
 hwclock --systohc || true
-G=\$(for g in wheel gamemode audio video input; do getent group \$g >/dev/null && printf "%s," \$g; done)
-useradd -m -G "\${G%,}" -s /bin/bash "$USERNAME"
+G=$(for g in wheel gamemode audio video input; do getent group "$g" >/dev/null && printf '%s,' "$g"; done)
+useradd -m -G "${G%,}" -s /bin/bash "$MD_USER"
 echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel && chmod 440 /etc/sudoers.d/10-wheel
 passwd -l root >/dev/null
 pacman-key --init >/dev/null 2>&1 && pacman-key --populate archlinux >/dev/null 2>&1 || true
 mkinitcpio -P >/dev/null
-bootctl install --no-variables >/dev/null 2>&1 || bootctl install >/dev/null
-bootctl install --esp-path=/boot >/dev/null 2>&1 || true
+# one install; fall back to no NVRAM entry only if the firmware refuses the write
+bootctl --esp-path=/boot install >/dev/null 2>&1 || bootctl --esp-path=/boot --no-variables install >/dev/null
 systemctl enable sddm NetworkManager bluetooth systemd-timesyncd >/dev/null 2>&1
 CHROOT
 printf '%s:%s\n' "$USERNAME" "$PW1" | arch-chroot /mnt chpasswd
