@@ -1,0 +1,9 @@
+[Common]
+OutlineIntensity=OutlineLow
+ShadowSize=ShadowSmall
+ShadowStrength=110
+
+[Windeco]
+TitleAlignment=AlignLeft
+DrawBackgroundGradient=false
+OutlineCloseButton=false

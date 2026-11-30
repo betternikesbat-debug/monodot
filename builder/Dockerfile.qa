@@ -1,0 +1,2 @@
+FROM monodot-builder
+RUN pacman -Syu --noconfirm --needed plasma-sdk plasma-workspace plasma5support libksysguard ksystemstats kirigami xorg-server-xvfb imagemagick inter-font ttf-jetbrains-mono breeze sddm qt6-declarative plymouth && pacman -Scc --noconfirm

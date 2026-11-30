@@ -1,0 +1,7 @@
+work/
+out/
+repo/
+pkg/out/
+pkg/monodot-theme/pkg/
+pkg/monodot-theme/src/
+builder/ca-bundle.crt

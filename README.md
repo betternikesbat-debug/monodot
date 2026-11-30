@@ -1,0 +1,71 @@
+# monodot
+
+A Linux gaming distribution with a monochrome, dot-matrix, single-red-accent desktop: an original
+design in the industrial-phone-UI school, not a copy of any vendor's assets. It is built on Arch Linux
+with archiso, runs KDE Plasma 6 on Wayland, and ships Steam, Heroic (for GOG, Epic and Amazon),
+Lutris, gamescope, MangoHud and GameMode.
+
+## What's in the box
+
+| layer        | choice                                                                              |
+|--------------|-------------------------------------------------------------------------------------|
+| base         | Arch Linux (rolling) + `[multilib]` for Steam's 32-bit libraries                    |
+| kernel       | `linux` 7.x with the `ntsync` module loaded at boot (Wine 11 / Proton 11)             |
+| graphics     | Mesa (RADV, ANV) 64+32-bit, NVIDIA open kernel modules + 32-bit userspace           |
+| desktop      | KDE Plasma 6.8 on Wayland; SDDM login on a Wayland greeter                          |
+| Steam        | native `steam` package (Proton picked per game in Steam)                            |
+| GOG          | **Heroic** Flatpak, preinstalled. GOG has not released a Linux Galaxy client; one is announced for 2027 |
+| other stores | Lutris (Battle.net, EA, Ubisoft, emulators)                                         |
+| tuning       | gamescope, MangoHud (themed), GameMode, `vm.max_map_count` raised                    |
+
+## The design (see `DESIGN.md`)
+
+- Colours: true black, white, greys, and **one** red (`#E4202C`).
+- Type: **Doto Rounded** (OFL) for clocks and numerals, **Inter** for UI text.
+- Signature: **the signal dot**. A red dot that lights only when something is live, such as GameMode being active.
+- Widgets (Plasma 6 QML, in `theme/plasmoids/`):
+  - `org.monodot.dotclock`: dot-matrix clock tile with a blinking red colon.
+  - `org.monodot.systile`: CPU, memory and battery as dot meters; the last dot turns red when hot.
+  - `org.monodot.gamedeck`: one-tap tiles for Steam, Big Picture, Heroic (GOG/Epic) and Lutris.
+  - `org.monodot.signal`: the panel dot that pulses red while GameMode is on.
+- Login (SDDM), boot splash (Plymouth), KSplash, Konsole, MangoHud and wallpapers are all matched.
+
+## Build
+
+Requires Docker and about 25 GB of free disk. The builder container must run privileged, because archiso needs loop devices and root.
+
+```bash
+docker build -t monodot-builder builder/      # once
+```
+
+```bash
+./build-iso.sh                                 # theme package -> archiso profile -> out/monodot-*.iso
+```
+
+To refresh the preinstalled Heroic Flatpak, delete `work/flatpak` and run the `flatpak install`
+step from the build notes again. It downloads Heroic, the freedesktop 26.08 runtime and its 32-bit GL extensions.
+
+## Install
+
+1. Write the ISO to a USB stick (`dd`, Ventoy or Fedora Media Writer) and boot it with **UEFI**.
+2. The live session logs in automatically. Double-click **Install Monodot** on the desktop.
+3. The installer copies the live image to the chosen disk (offline, no download), creates your user, and installs systemd-boot.
+
+## Gaming tips
+
+- Steam → Settings → Compatibility → enable Steam Play for all titles.
+- Launch options `gamemoderun mangohud %command%` light the signal dot and show the HUD.
+- For GOG games use the **gog · epic** tile (Heroic) and log in to GOG there.
+- Anti-cheat titles work only where the publisher has enabled Linux support. Check ProtonDB first.
+
+## Known limits
+
+- The installer is UEFI-only and erases the whole disk; it does not dual-boot.
+- NVIDIA cards older than Turing (GTX 16 / RTX 20) are not supported by the open driver. Boot those with "safe graphics" and switch to `nouveau`.
+- Steam itself downloads about 300 MB on first launch, so it needs a network connection.
+- The live ISO is large (about 5 GB) because Heroic's Flatpak runtimes are preinstalled.
+
+## Licences
+
+Theme code: GPL-3.0-or-later. Wallpapers: CC-BY-SA-4.0. Doto: SIL OFL 1.1 (`theme/licenses/OFL-Doto.txt`).
+No proprietary fonts (Ndot, NType, Lettera) or third-party logos are included.

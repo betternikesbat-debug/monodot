@@ -1,0 +1,6 @@
+post_install() {
+  if [ -f /etc/plymouth/plymouthd.conf ] && ! grep -q '^Theme=monodot' /etc/plymouth/plymouthd.conf; then
+    plymouth-set-default-theme monodot 2>/dev/null || true
+  fi
+}
+post_upgrade() { :; }

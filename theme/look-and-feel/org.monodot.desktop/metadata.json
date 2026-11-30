@@ -1,0 +1,14 @@
+{
+  "KPlugin": {
+    "Id": "org.monodot.desktop",
+    "Name": "Monodot",
+    "Description": "Monochrome dot-matrix desktop with a single signal-red accent",
+    "Authors": [{ "Name": "Monodot" }],
+    "Category": "",
+    "License": "GPL-3.0-or-later",
+    "Version": "1.0",
+    "Website": ""
+  },
+  "KPackageStructure": "Plasma/LookAndFeel",
+  "X-Plasma-MainScript": "defaults"
+}

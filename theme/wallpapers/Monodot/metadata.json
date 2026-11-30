@@ -1,0 +1,8 @@
+{
+  "KPlugin": {
+    "Id": "Monodot",
+    "Name": "Monodot",
+    "Authors": [{ "Name": "Monodot" }],
+    "License": "CC-BY-SA-4.0"
+  }
+}

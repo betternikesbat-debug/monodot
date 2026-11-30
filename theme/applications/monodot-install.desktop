@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install Monodot
+Comment=Copy this live system to a disk
+Exec=konsole --hold -e sudo monodot-install
+Icon=monodot-start
+Categories=System;

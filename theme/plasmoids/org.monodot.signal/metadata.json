@@ -1,0 +1,14 @@
+{
+  "KPlugin": {
+    "Id": "org.monodot.signal",
+    "Name": "Signal Dot",
+    "Description": "A red dot that lights when GameMode is active",
+    "Icon": "media-record",
+    "Authors": [{ "Name": "Monodot" }],
+    "Category": "System Information",
+    "License": "GPL-3.0-or-later",
+    "Version": "1.0"
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -1,0 +1,14 @@
+{
+  "KPlugin": {
+    "Id": "org.monodot.dotclock",
+    "Name": "Dot Clock",
+    "Description": "Dot-matrix clock tile",
+    "Icon": "preferences-system-time",
+    "Authors": [{ "Name": "Monodot" }],
+    "Category": "Date and Time",
+    "License": "GPL-3.0-or-later",
+    "Version": "1.0"
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}

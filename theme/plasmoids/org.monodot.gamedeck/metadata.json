@@ -1,0 +1,14 @@
+{
+  "KPlugin": {
+    "Id": "org.monodot.gamedeck",
+    "Name": "Game Deck",
+    "Description": "Launch Steam, Big Picture, Heroic (GOG/Epic) and Lutris",
+    "Icon": "applications-games",
+    "Authors": [{ "Name": "Monodot" }],
+    "Category": "Application Launchers",
+    "License": "GPL-3.0-or-later",
+    "Version": "1.0"
+  },
+  "KPackageStructure": "Plasma/Applet",
+  "X-Plasma-API-Minimum-Version": "6.0"
+}
