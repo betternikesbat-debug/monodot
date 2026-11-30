@@ -1,0 +1,81 @@
+name: build ISO
+
+# Builds the live ISO on a GitHub runner and publishes it as a release in parts
+# (GitHub allows 2 GB per release file). Run it from the Actions tab, or push a v* tag.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (empty = vYYYY.MM.DD of today)"
+        required: false
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-iso
+  cancel-in-progress: false
+
+jobs:
+  iso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Free disk space (the build needs ~30 GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache \
+                      /usr/local/share/boost /usr/share/swift /usr/local/.ghcup
+          sudo docker image prune -af >/dev/null
+          df -h /
+
+      - uses: actions/checkout@v4
+
+      - name: Builder image
+        run: docker build -t monodot-builder builder/
+
+      - name: Preinstalled Heroic Flatpak
+        run: |
+          mkdir -p work/flatpak
+          docker run --rm --privileged -e FLATPAK_SYSTEM_DIR=/fp -v "$PWD/work/flatpak:/fp" monodot-builder bash -c \
+            'flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo &&
+             flatpak install -y --noninteractive flathub com.heroicgameslauncher.hgl'
+
+      - name: Focus-mode tests
+        run: docker run --rm -v "$PWD:/src" monodot-builder bash /src/theme/focus/tests/run.sh
+
+      - name: Build ISO
+        run: sudo ./build-iso.sh
+
+      - name: Split and checksum
+        run: |
+          sudo chown -R "$USER" out
+          cd out && mkdir -p release
+          ISO=$(ls monodot-*.iso)
+          split -b 1900M -d -a 1 --numeric-suffixes=1 "$ISO" "release/$ISO.part"
+          cd release
+          sha256sum "$ISO".part* > SHA256SUMS
+          (cd .. && sha256sum "$ISO") >> SHA256SUMS
+          [ "$(cat "$ISO".part* | sha256sum | cut -d' ' -f1)" = "$(tail -n1 SHA256SUMS | cut -d' ' -f1)" ]
+          echo "ISO=$ISO" >> "$GITHUB_ENV"
+          ls -l
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then TAG="$GITHUB_REF_NAME"; else TAG="${INPUT_TAG:-v$(date +%Y.%m.%d)}"; fi
+          cat > notes.md <<NOTES
+          Live/install ISO built from \`${GITHUB_SHA::7}\`, split in three parts (GitHub allows 2 GB per file).
+
+          \`\`\`bash
+          cat $ISO.part1 $ISO.part2 $ISO.part3 > $ISO
+          sha256sum -c SHA256SUMS
+          \`\`\`
+
+          Write it to a USB stick and boot with UEFI, Secure Boot off.
+          NOTES
+          gh release create "$TAG" out/release/* --target "$GITHUB_SHA" \
+            --title "monodot ${TAG#v}" --notes-file notes.md --prerelease
