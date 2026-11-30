@@ -2,7 +2,7 @@
 # Boot ISO + blank disk (phase=live) or the installed disk alone (phase=disk).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd); D=$ROOT/work/vm; mkdir -p $D; rm -f $D/mon.sock
-ISO=$(ls -t $ROOT/out/*.iso | head -1)
+ISO=${ISO:-$(ls -t $ROOT/out/*.iso | head -1)}
 [[ ${1:-live} != disk ]] && { rm -f $D/disk.qcow2; qemu-img create -f qcow2 $D/disk.qcow2 40G >/dev/null; cp /usr/share/OVMF/OVMF_VARS_4M.fd $D/vars.fd; }
 EXTRA=(); [[ ${1:-live} == live ]] && EXTRA=(-cdrom "$ISO" -boot d)
 # usb: the ISO as a writable-looking disk, like a dd-ed stick (installer must hide it)
