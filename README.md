@@ -11,7 +11,7 @@ Lutris, gamescope, MangoHud and GameMode.
 |--------------|-------------------------------------------------------------------------------------|
 | base         | Arch Linux (rolling) + `[multilib]` for Steam's 32-bit libraries                    |
 | kernel       | `linux` 7.x with the `ntsync` module loaded at boot (Wine 11 / Proton 11)             |
-| graphics     | Mesa (RADV, ANV) 64+32-bit, NVIDIA open kernel modules + 32-bit userspace           |
+| graphics     | **AMD/Intel:** Mesa (RADV, ANV, radeonsi, iris) 64+32-bit, VA-API video (Mesa, `intel-media-driver`). **NVIDIA RTX 20 / GTX 16 and newer:** `nvidia-open` + 32-bit userspace, VA-API (`libva-nvidia-driver`), `prime-run` for hybrid laptops. **Older NVIDIA:** nouveau + NVK via a boot-menu entry |
 | desktop      | KDE Plasma 6.8 on Wayland; SDDM login on a Wayland greeter                          |
 | Steam        | native `steam` package (Proton picked per game in Steam)                            |
 | GOG          | **Heroic** Flatpak, preinstalled. GOG has not released a Linux Galaxy client; one is announced for 2027 |
@@ -58,13 +58,17 @@ step from the build notes again. It downloads Heroic, the freedesktop 26.08 runt
 - Launch options `gamemoderun mangohud %command%` light the signal dot and show the HUD.
 - For GOG games use the **gog · epic** tile (Heroic) and log in to GOG there.
 - Anti-cheat titles work only where the publisher has enabled Linux support. Check ProtonDB first.
+- **Laptop with Intel/AMD + NVIDIA graphics:** games start on the integrated GPU. Add `prime-run`
+  to the launch options (`prime-run gamemoderun %command%`) to use the NVIDIA GPU.
 
 ## Known limits
 
 - The installer is UEFI-only and erases the whole disk; it does not dual-boot.
 - **Secure Boot must be off.** The ISO and the installed systemd-boot are not signed.
 - File search (Baloo) is off by default so it doesn't index game libraries; turn it on in System Settings → Search.
-- NVIDIA cards older than Turing (GTX 16 / RTX 20) are not supported by the open driver. Boot those with "safe graphics" and switch to `nouveau`.
+- **NVIDIA GTX 10-series and older** are not supported by NVIDIA's open driver. Pick **"monodot (older NVIDIA)"**
+  in the boot menu: it uses the open-source nouveau/NVK driver, and the installer keeps that choice.
+  The desktop works, but games run slowly. NVIDIA's legacy 580 driver, which would be faster, is not in Arch's official repos.
 - Steam itself downloads about 300 MB on first launch, so it needs a network connection.
 - The live ISO is large (4.2 GB) because Heroic's Flatpak runtimes are preinstalled.
 

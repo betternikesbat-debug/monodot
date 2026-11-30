@@ -127,8 +127,13 @@ CHROOT
 printf '%s:%s\n' "$USERNAME" "$PW1" | arch-chroot /mnt chpasswd
 
 mkdir -p /mnt/boot/loader/entries
-cat > /mnt/boot/loader/loader.conf <<'EOF'
-default monodot.conf
+# GPU driver: keep whichever one the live session was booted with
+NV_MODERN="module_blacklist=nouveau"
+NV_LEGACY="module_blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm"
+DEFAULT_ENTRY=monodot.conf
+grep -q "module_blacklist=nvidia," /proc/cmdline && DEFAULT_ENTRY=monodot-older-nvidia.conf
+cat > /mnt/boot/loader/loader.conf <<EOF
+default $DEFAULT_ENTRY
 timeout 2
 console-mode max
 editor no
@@ -137,13 +142,19 @@ cat > /mnt/boot/loader/entries/monodot.conf <<EOF
 title   monodot
 linux   /vmlinuz-linux
 initrd  /initramfs-linux.img
-options root=UUID=$ROOT_UUID rw quiet splash loglevel=3 nowatchdog
+options root=UUID=$ROOT_UUID rw $NV_MODERN quiet splash loglevel=3 nowatchdog
+EOF
+cat > /mnt/boot/loader/entries/monodot-older-nvidia.conf <<EOF
+title   monodot (older NVIDIA: GTX 10 and earlier)
+linux   /vmlinuz-linux
+initrd  /initramfs-linux.img
+options root=UUID=$ROOT_UUID rw $NV_LEGACY quiet splash loglevel=3 nowatchdog
 EOF
 cat > /mnt/boot/loader/entries/monodot-fallback.conf <<EOF
 title   monodot (fallback)
 linux   /vmlinuz-linux
 initrd  /initramfs-linux-fallback.img
-options root=UUID=$ROOT_UUID rw
+options root=UUID=$ROOT_UUID rw $NV_MODERN
 EOF
 
 sync; umount -R /mnt

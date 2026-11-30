@@ -58,14 +58,21 @@ title    monodot
 sort-key 01
 linux    /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux
 initrd   /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img
-options  archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G quiet splash loglevel=3
+options  archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G module_blacklist=nouveau quiet splash loglevel=3
 EOF
 cat > "$P/efiboot/loader/entries/02-archiso-safe.conf" <<'EOF'
 title    monodot (safe graphics)
 sort-key 02
 linux    /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux
 initrd   /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img
-options  archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G nomodeset
+options  archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G module_blacklist=nouveau nomodeset
+EOF
+cat > "$P/efiboot/loader/entries/03-archiso-legacy-nvidia.conf" <<'EOF'
+title    monodot (older NVIDIA: GTX 10 and earlier)
+sort-key 015
+linux    /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux
+initrd   /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img
+options  archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G module_blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm quiet splash loglevel=3
 EOF
 cat > "$P/syslinux/archiso_sys-linux.cfg" <<'EOF'
 LABEL monodot
@@ -75,7 +82,16 @@ ENDTEXT
 MENU LABEL monodot
 LINUX /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux
 INITRD /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img
-APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G quiet splash loglevel=3
+APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G module_blacklist=nouveau quiet splash loglevel=3
+
+LABEL monodotlegacynv
+TEXT HELP
+For NVIDIA GTX 10-series and older: uses the open nouveau driver.
+ENDTEXT
+MENU LABEL monodot (older NVIDIA: GTX 10 and earlier)
+LINUX /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux
+INITRD /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img
+APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G module_blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm quiet splash loglevel=3
 
 LABEL monodotsafe
 TEXT HELP
@@ -84,7 +100,7 @@ ENDTEXT
 MENU LABEL monodot (safe graphics)
 LINUX /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux
 INITRD /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img
-APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G nomodeset
+APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G module_blacklist=nouveau nomodeset
 EOF
 sed -i 's/Arch Linux/monodot/g' "$P"/syslinux/*.cfg "$P"/grub/*.cfg
 python3 - "$P/syslinux/splash.png" <<'EOF'
@@ -132,6 +148,18 @@ HOOKS=(base udev plymouth microcode modconf kms memdisk archiso archiso_loop_mnt
 COMPRESSION="zstd"
 EOF
 printf '[Daemon]\nTheme=monodot\nShowDelay=0\n' > "$A/etc/plymouth/plymouthd.conf"
+# GPU driver choice: replaces nvidia-utils' global nouveau blacklist. Which driver loads is
+# decided per boot entry with the kernel-enforced module_blacklist= (nouveau OR nvidia).
+mkdir -p "$A/etc/modprobe.d"
+cat > "$A/etc/modprobe.d/nvidia-utils.conf" <<'EOF'
+# monodot override of /usr/lib/modprobe.d/nvidia-utils.conf: nouveau is NOT blacklisted here.
+# Boot entries pass module_blacklist=nouveau (RTX 20 / GTX 16 and newer) or
+# module_blacklist=nvidia,... ("older NVIDIA" entry) instead.
+blacklist nova_core
+blacklist nova_drm
+softdep nvidia post: nvidia-uvm nvidia-drm
+options nvidia NVreg_TemporaryFilePath=/var/tmp
+EOF
 cat > "$A/etc/sddm.conf.d/zz-live-autologin.conf" <<'EOF'
 [Autologin]
 User=live
