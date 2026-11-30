@@ -30,6 +30,21 @@ Lutris, gamescope, MangoHud and GameMode.
   - `org.monodot.signal`: the panel dot that turns red while GameMode is on. It is read over D-Bus and is steady, not animated, so it costs nothing mid-game.
 - Login (SDDM), boot splash (Plymouth), KSplash, Konsole, MangoHud and wallpapers are all matched.
 
+## Download
+
+The ISO (4.2 GB) is attached to the [GitHub release](../../releases/latest) in three parts, because GitHub
+limits each file to 2 GB. Download the three `.part` files and `SHA256SUMS` into one folder, then:
+
+```bash
+cat monodot-2026.11.30-x86_64.iso.part1 monodot-2026.11.30-x86_64.iso.part2 monodot-2026.11.30-x86_64.iso.part3 > monodot-2026.11.30-x86_64.iso
+```
+
+```bash
+sha256sum -c SHA256SUMS
+```
+
+All four lines must say `OK`. On Windows, `copy /b part1+part2+part3 monodot.iso` joins them.
+
 ## Build
 
 Requires Docker and about 25 GB of free disk. The builder container must run privileged, because archiso needs loop devices and root.
