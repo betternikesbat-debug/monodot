@@ -58,21 +58,21 @@ title    monodot
 sort-key 01
 linux    /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux
 initrd   /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img
-options  archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G module_blacklist=nouveau quiet splash loglevel=3
+options  archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G copytoram=n module_blacklist=nouveau quiet splash loglevel=3
 EOF
 cat > "$P/efiboot/loader/entries/02-archiso-safe.conf" <<'EOF'
 title    monodot (safe graphics)
 sort-key 02
 linux    /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux
 initrd   /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img
-options  archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G module_blacklist=nouveau nomodeset
+options  archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G copytoram=n module_blacklist=nouveau nomodeset
 EOF
 cat > "$P/efiboot/loader/entries/03-archiso-legacy-nvidia.conf" <<'EOF'
 title    monodot (older NVIDIA: GTX 10 and earlier)
 sort-key 015
 linux    /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux
 initrd   /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img
-options  archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G module_blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm quiet splash loglevel=3
+options  archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G copytoram=n module_blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm quiet splash loglevel=3
 EOF
 cat > "$P/syslinux/archiso_sys-linux.cfg" <<'EOF'
 LABEL monodot
@@ -82,7 +82,7 @@ ENDTEXT
 MENU LABEL monodot
 LINUX /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux
 INITRD /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img
-APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G module_blacklist=nouveau quiet splash loglevel=3
+APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G copytoram=n module_blacklist=nouveau quiet splash loglevel=3
 
 LABEL monodotlegacynv
 TEXT HELP
@@ -91,7 +91,7 @@ ENDTEXT
 MENU LABEL monodot (older NVIDIA: GTX 10 and earlier)
 LINUX /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux
 INITRD /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img
-APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G module_blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm quiet splash loglevel=3
+APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G copytoram=n module_blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm quiet splash loglevel=3
 
 LABEL monodotsafe
 TEXT HELP
@@ -100,7 +100,7 @@ ENDTEXT
 MENU LABEL monodot (safe graphics)
 LINUX /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux
 INITRD /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux.img
-APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G module_blacklist=nouveau nomodeset
+APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% cow_spacesize=4G copytoram=n module_blacklist=nouveau nomodeset
 EOF
 sed -i 's/Arch Linux/monodot/g' "$P"/syslinux/*.cfg "$P"/grub/*.cfg
 python3 - "$P/syslinux/splash.png" <<'EOF'
