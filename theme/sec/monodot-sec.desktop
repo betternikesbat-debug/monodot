@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Security tools & guides
+GenericName=Cybersecurity reference
+Comment=Topic guides and per-tool instructions for the preloaded pentest tools
+Exec=konsole -e bash -c 'monodot-sec; exec bash'
+Icon=monodot-start
+Terminal=false
+Categories=Security;System;Network;
+Keywords=security;pentest;hacking;nmap;ctf;forensics;

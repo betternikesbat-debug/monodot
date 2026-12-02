@@ -1,0 +1,12 @@
+
+  monodot  ●  security edition
+
+  Cybersecurity tools are preloaded. For guides and how-to-use instructions:
+
+      monodot-sec topics          list the topics (recon, web, passwords, ...)
+      monodot-sec guide <topic>   a topic's guide and its tools
+      monodot-sec tool <name>     how to use one tool (e.g. monodot-sec tool nmap)
+      monodot-sec ethics          the rules — authorised testing ONLY
+
+  These tools are only for systems you own or are authorised to test.
+

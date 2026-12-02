@@ -49,6 +49,10 @@ Include = /etc/pacman.d/mirrorlist
 Include = /etc/pacman.d/mirrorlist
 [multilib]
 Include = /etc/pacman.d/mirrorlist
+
+[blackarch]
+SigLevel = Required DatabaseOptional
+Server = https://mirror.cyberbits.eu/blackarch/$repo/os/$arch
 EOF
 
 # ---------- boot menus ----------
@@ -119,6 +123,7 @@ EOF
 A="$P/airootfs"
 mkdir -p "$A"/etc/{pacman.d/hooks,sddm.conf.d,sudoers.d,mkinitcpio.conf.d,plymouth,systemd/system/multi-user.target.wants,systemd/system/bluetooth.target.wants,systemd/system/network-online.target.wants} "$A/usr/local/bin" "$A/var/lib"
 echo monodot > "$A/etc/hostname"
+install -Dm644 /src/theme/sec/motd "$A/etc/motd"
 echo 'LANG=en_US.UTF-8' > "$A/etc/locale.conf"
 ln -sf /usr/share/zoneinfo/UTC "$A/etc/localtime"
 cat > "$A/etc/pacman.d/mirrorlist" <<'EOF'
@@ -128,6 +133,7 @@ EOF
 # target pacman.conf (multilib on, no build repo)
 sed -n '1,6p' "$P/pacman.conf" > "$A/etc/pacman.conf"
 printf '\n[core]\nInclude = /etc/pacman.d/mirrorlist\n[extra]\nInclude = /etc/pacman.d/mirrorlist\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$A/etc/pacman.conf"
+printf '\n[blackarch]\nSigLevel = Required DatabaseOptional\nServer = https://mirror.cyberbits.eu/blackarch/$repo/os/$arch\n' >> "$A/etc/pacman.conf"
 cp "$R/airootfs/etc/pacman.d/hooks/zzzz99-remove-custom-hooks-from-airootfs.hook" "$A/etc/pacman.d/hooks/"
 cat > "$A/etc/pacman.d/hooks/40-locale-gen.hook" <<'EOF'
 # remove from airootfs!

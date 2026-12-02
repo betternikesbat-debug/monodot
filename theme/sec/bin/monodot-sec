@@ -1,0 +1,173 @@
+#!/usr/bin/python3 -I
+"""monodot-sec — browse the security topic guides and per-tool instructions.
+
+  monodot-sec                      overview + how to use this
+  monodot-sec topics               list the cybersecurity topics
+  monodot-sec guide <topic>        a topic: what it is, the workflow, its tools
+  monodot-sec tools [topic]        list every tool (or just a topic's tools)
+  monodot-sec tool <name>          how to USE one tool, with example commands
+  monodot-sec search <term>        find a topic or tool by keyword
+  monodot-sec ethics               the authorised-use rules
+
+Guides and per-tool pages live under /usr/share/monodot-sec/. The guides never tell
+you how to run a tool — each tool has its own page (`monodot-sec tool <name>`).
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+BASE = os.environ.get("MONODOT_SEC_BASE", "/usr/share/monodot-sec")
+RED = "\033[38;2;228;32;44m"
+ASH = "\033[38;2;140;140;136m"
+PAPER = "\033[1m"
+R = "\033[0m"
+
+
+def load_index():
+    try:
+        with open(os.path.join(BASE, "index.json")) as f:
+            return json.load(f)
+    except FileNotFoundError:
+        sys.exit(f"monodot-sec: content not found under {BASE}")
+
+
+def show(path):
+    """Print a file, through a pager when attached to a terminal."""
+    try:
+        with open(path) as f:
+            text = f.read()
+    except FileNotFoundError:
+        return False
+    if sys.stdout.isatty() and shutil.which("less"):
+        p = subprocess.Popen(["less", "-R", "-X", "-F"], stdin=subprocess.PIPE)
+        try:
+            p.communicate(text.encode())
+        except BrokenPipeError:
+            pass
+    else:
+        sys.stdout.write(text)
+    return True
+
+
+def dot(s):
+    return f"{RED}·{R} {s}" if sys.stdout.isatty() else f"· {s}"
+
+
+def cmd_overview(idx):
+    tty = sys.stdout.isatty()
+    h = (lambda s: f"{PAPER}{s}{R}") if tty else (lambda s: s)
+    print(h("monodot security") + f"  {RED}●{R}  authorised testing only" if tty
+          else "monodot security  ●  authorised testing only")
+    print()
+    print(f"{len(idx['topics'])} topics, {len(idx['tools'])} tools. Guides explain each area;")
+    print("each tool has its own page with example commands.\n")
+    print(h("Start here:"))
+    print("  monodot-sec topics              " + dot("the cybersecurity areas"))
+    print("  monodot-sec guide recon         " + dot("read an area's guide + its tool list"))
+    print("  monodot-sec tool nmap           " + dot("how to use one tool"))
+    print("  monodot-sec search password     " + dot("find a topic or tool"))
+    print("  monodot-sec ethics              " + dot("the rules — read them"))
+    print()
+    print(f"{ASH}Everything here is for systems you own or are authorised to test.{R}" if tty
+          else "Everything here is for systems you own or are authorised to test.")
+
+
+def cmd_topics(idx):
+    print(f"{PAPER}cybersecurity topics{R}\n" if sys.stdout.isatty() else "cybersecurity topics\n")
+    for slug, t in idx["topics"].items():
+        n = len(t["tools"])
+        print(f"  {slug:<13} {t['title']}  {ASH}({n} tools){R}" if sys.stdout.isatty()
+              else f"  {slug:<13} {t['title']}  ({n} tools)")
+    print("\nRead one:  monodot-sec guide <topic>")
+
+
+def cmd_guide(idx, args):
+    if not args or args[0] not in idx["topics"]:
+        print("usage: monodot-sec guide <topic>\ntopics: " + ", ".join(idx["topics"]))
+        return 1
+    if not show(os.path.join(BASE, "guides", f"{args[0]}.md")):
+        sys.exit("guide file missing")
+
+
+def cmd_tools(idx, args):
+    if args and args[0] in idx["topics"]:
+        names = idx["topics"][args[0]]["tools"]
+        head = f"tools — {idx['topics'][args[0]]['title']}"
+    else:
+        names = sorted(idx["tools"])
+        head = f"all tools ({len(names)})"
+    print(f"{PAPER}{head}{R}\n" if sys.stdout.isatty() else f"{head}\n")
+    for n in names:
+        print(f"  {n:<16} {idx['tools'][n]['oneliner']}")
+    print("\nHow to use one:  monodot-sec tool <name>")
+
+
+def cmd_tool(idx, args):
+    if not args:
+        print("usage: monodot-sec tool <name>   (try: monodot-sec tools)")
+        return 1
+    name = args[0]
+    if name not in idx["tools"]:
+        matches = [n for n in idx["tools"] if name in n]
+        if len(matches) == 1:
+            name = matches[0]
+        elif matches:
+            print(f"did you mean: {', '.join(matches)}")
+            return 1
+        else:
+            print(f"unknown tool '{name}'. try: monodot-sec search {name}")
+            return 1
+    if not show(os.path.join(BASE, "tools", f"{name}.md")):
+        sys.exit("tool page missing")
+
+
+def cmd_search(idx, args):
+    if not args:
+        print("usage: monodot-sec search <term>")
+        return 1
+    term = " ".join(args).lower()
+    hits = []
+    for slug, t in idx["topics"].items():
+        if term in slug or term in t["title"].lower() or term in t["oneliner"].lower():
+            hits.append(("topic", slug, t["title"]))
+    for n, t in idx["tools"].items():
+        if term in n or term in t["title"].lower() or term in t["oneliner"].lower():
+            hits.append(("tool", n, t["oneliner"]))
+    if not hits:
+        print(f"nothing matches '{term}'.")
+        return 1
+    for kind, name, desc in hits:
+        tag = f"{RED}{kind:<5}{R}" if sys.stdout.isatty() else f"{kind:<5}"
+        print(f"  {tag} {name:<16} {desc}")
+    print("\nOpen:  monodot-sec guide <topic>   |   monodot-sec tool <name>")
+
+
+def main():
+    idx = load_index()
+    argv = sys.argv[1:]
+    cmd = argv[0] if argv else "overview"
+    rest = argv[1:]
+    table = {
+        "overview": lambda: cmd_overview(idx), "help": lambda: cmd_overview(idx),
+        "-h": lambda: cmd_overview(idx), "--help": lambda: cmd_overview(idx),
+        "topics": lambda: cmd_topics(idx),
+        "guide": lambda: cmd_guide(idx, rest), "guides": lambda: cmd_guide(idx, rest),
+        "tools": lambda: cmd_tools(idx, rest), "list": lambda: cmd_tools(idx, rest),
+        "tool": lambda: cmd_tool(idx, rest),
+        "search": lambda: cmd_search(idx, rest), "find": lambda: cmd_search(idx, rest),
+        "ethics": lambda: show(os.path.join(BASE, "ETHICS.txt")),
+    }
+    fn = table.get(cmd)
+    if not fn:
+        # bare `monodot-sec nmap` -> treat as a tool name
+        if cmd in idx["tools"]:
+            return cmd_tool(idx, [cmd]) or 0
+        print(f"unknown command '{cmd}'. run: monodot-sec help")
+        return 1
+    return fn() or 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

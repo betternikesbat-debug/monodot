@@ -6,3 +6,17 @@ RUN sed -i 's/^#\[multilib\]/[multilib]/; /^\[multilib\]/{n;s/^#Include/Include/
     echo 'Server = https://fastly.mirror.pkgbuild.com/$repo/os/$arch' > /etc/pacman.d/mirrorlist && \
     pacman -Syu --noconfirm --needed archiso flatpak base-devel git python-pillow squashfs-tools libisoburn dosfstools mtools && \
     pacman -Scc --noconfirm
+# BlackArch repo (keyring + repo) so mkarchiso's pacstrap can install signed BlackArch
+# packages. Added explicitly (no piped remote script): fetch keyring from the repo dir,
+# install it, populate the trust DB, append the repo, refresh.
+ARG BA=https://blackarch.org/blackarch/blackarch/os/x86_64
+RUN set -eux; \
+    pacman-key --init; \
+    kr=$(curl -fsSL "$BA/" | grep -oiE 'blackarch-keyring[^"]*\.pkg\.tar\.zst' | sort -u | tail -1); \
+    curl -fsSL "$BA/$kr" -o /tmp/ba-keyring.pkg.tar.zst; \
+    pacman -U --noconfirm /tmp/ba-keyring.pkg.tar.zst; \
+    pacman-key --populate blackarch; \
+    printf '\n[blackarch]\nSigLevel = Required DatabaseOptional\nServer = %s\n' \
+        'https://mirror.cyberbits.eu/blackarch/$repo/os/$arch' >> /etc/pacman.conf; \
+    pacman -Sy --noconfirm; \
+    rm -f /tmp/ba-keyring.pkg.tar.zst
