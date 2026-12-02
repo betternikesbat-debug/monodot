@@ -212,6 +212,24 @@ ln -sf $S/NetworkManager-wait-online.service "$A/etc/systemd/system/network-onli
 ln -sf $S/bluetooth.service "$A/etc/systemd/system/bluetooth.target.wants/bluetooth.service"
 ln -sf $S/bluetooth.service "$A/etc/systemd/system/dbus-org.bluez.service"
 ln -sf $S/systemd-timesyncd.service "$A/etc/systemd/system/multi-user.target.wants/systemd-timesyncd.service"
+
+# initialise the pacman keyring (archlinux + blackarch) on the live system, once
+cat > "$A/etc/systemd/system/monodot-pacman-init.service" <<'EOF'
+[Unit]
+Description=Initialise the pacman keyring (live)
+After=time-sync.target
+ConditionPathExists=!/etc/pacman.d/gnupg/trustdb.gpg
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/pacman-key --init
+ExecStart=/usr/bin/pacman-key --populate
+
+[Install]
+WantedBy=multi-user.target
+EOF
+ln -sf /etc/systemd/system/monodot-pacman-init.service "$A/etc/systemd/system/multi-user.target.wants/monodot-pacman-init.service"
 # focus mode: root daemon, independent expiry guard, per-session agent
 mkdir -p "$A/etc/systemd/system/timers.target.wants" "$A/etc/systemd/user/graphical-session.target.wants"
 ln -sf $S/monodot-focusd.service "$A/etc/systemd/system/multi-user.target.wants/monodot-focusd.service"

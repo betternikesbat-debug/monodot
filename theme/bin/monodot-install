@@ -118,7 +118,7 @@ G=$(for g in wheel gamemode audio video input; do getent group "$g" >/dev/null &
 useradd -m -G "${G%,}" -s /bin/bash "$MD_USER"
 echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel && chmod 440 /etc/sudoers.d/10-wheel
 passwd -l root >/dev/null
-pacman-key --init >/dev/null 2>&1 && pacman-key --populate archlinux >/dev/null 2>&1 || true
+pacman-key --init >/dev/null 2>&1 && pacman-key --populate archlinux blackarch >/dev/null 2>&1 || true
 mkinitcpio -P >/dev/null
 # one install; fall back to no NVRAM entry only if the firmware refuses the write
 bootctl --esp-path=/boot install >/dev/null 2>&1 || bootctl --esp-path=/boot --no-variables install >/dev/null
