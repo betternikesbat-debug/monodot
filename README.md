@@ -33,19 +33,22 @@ Lutris, gamescope, MangoHud and GameMode.
 
 ## Download
 
-The ISO (4.2 GB) is attached to each [GitHub release](../../releases) in three parts, because GitHub
+The ISO (about 7 GB) is attached to each [GitHub release](../../releases) in parts, because GitHub
 limits each file to 2 GB. Releases are built by GitHub Actions: **Actions → build ISO → Run workflow**
-(or push a `v*` tag), about 40 minutes. Download the three `.part` files and `SHA256SUMS` into one folder, then:
+(or push a `v*` tag), about an hour. Download **every** `.part` file and `SHA256SUMS` into one folder, then
+(replace the date with the release's):
 
 ```bash
-cat monodot-2026.11.30-x86_64.iso.part1 monodot-2026.11.30-x86_64.iso.part2 monodot-2026.11.30-x86_64.iso.part3 > monodot-2026.11.30-x86_64.iso
+cat monodot-2026.12.03-x86_64.iso.part? > monodot-2026.12.03-x86_64.iso
 ```
 
 ```bash
 sha256sum -c SHA256SUMS
 ```
 
-All four lines must say `OK`. On Windows, `copy /b part1+part2+part3 monodot.iso` joins them.
+Every line must say `OK`. On Windows, join all parts in order with `copy /b`, e.g.
+`copy /b monodot.iso.part1+monodot.iso.part2+monodot.iso.part3+monodot.iso.part4 monodot.iso`
+(the release notes print the exact command).
 
 ## Build
 

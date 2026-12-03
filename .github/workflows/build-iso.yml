@@ -27,11 +27,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
-      - name: Free disk space (the build needs ~30 GB)
+      - name: Free disk space (the build peaks around 45 GB)
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache \
-                      /usr/local/share/boost /usr/share/swift /usr/local/.ghcup
-          sudo docker image prune -af >/dev/null
+                      /usr/local/share/boost /usr/share/swift /usr/local/.ghcup \
+                      /usr/lib/jvm /usr/local/lib/node_modules /usr/share/miniconda \
+                      /usr/local/share/chromium /usr/local/share/powershell /opt/az \
+                      /opt/microsoft /usr/lib/google-cloud-sdk /opt/google /opt/pipx \
+                      /usr/local/julia* /usr/share/kotlinc /usr/local/aws-cli
+          sudo apt-get clean
+          sudo docker system prune -af >/dev/null
           df -h /
 
       - uses: actions/checkout@v4
@@ -54,6 +59,8 @@ jobs:
 
       - name: Split and checksum
         run: |
+          sudo rm -rf work            # build workspace (~35 GB) is no longer needed
+          df -h /
           sudo chown -R "$USER" out
           cd out && mkdir -p release
           ISO=$(ls monodot-*.iso)
@@ -72,13 +79,18 @@ jobs:
           REPLACE: ${{ inputs.replace }}
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then TAG="$GITHUB_REF_NAME"; else TAG="${INPUT_TAG:-v$(date +%Y.%m.%d)}"; fi
+          NPARTS=$(ls out/release/"$ISO".part? | wc -l)
+          WINJOIN=$(cd out/release && ls "$ISO".part? | paste -sd+)
           cat > notes.md <<NOTES
-          Live/install ISO built from \`${GITHUB_SHA::7}\`, split in three parts (GitHub allows 2 GB per file).
+          Live/install ISO built from \`${GITHUB_SHA::7}\`, split in $NPARTS parts (GitHub allows 2 GB per file).
+          Includes the security tools (\`monodot-sec\` — authorised testing only).
 
           \`\`\`bash
-          cat $ISO.part1 $ISO.part2 $ISO.part3 > $ISO
+          cat $ISO.part? > $ISO
           sha256sum -c SHA256SUMS
           \`\`\`
+
+          On Windows: \`copy /b $WINJOIN $ISO\`
 
           Write it to a USB stick and boot with UEFI, Secure Boot off.
           NOTES

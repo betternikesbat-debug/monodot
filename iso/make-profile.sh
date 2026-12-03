@@ -237,5 +237,5 @@ ln -sf $S/monodot-focus-guard.timer "$A/etc/systemd/system/timers.target.wants/m
 ln -sf /usr/lib/systemd/user/monodot-focus-agent.service "$A/etc/systemd/user/graphical-session.target.wants/monodot-focus-agent.service"
 
 # preinstalled Flatpaks (Heroic → GOG/Epic/Amazon)
-if [ -d /src/work/flatpak/repo ]; then cp -a /src/work/flatpak "$A/var/lib/flatpak"; fi
+if [ -d /src/work/flatpak/repo ]; then cp -al /src/work/flatpak "$A/var/lib/flatpak"; fi   # hard links: no extra disk
 echo "profile ready at $P"
