@@ -27,6 +27,7 @@ file_permissions=(
   ["/etc/sudoers.d"]="0:0:750"
   ["/etc/sudoers.d/10-live"]="0:0:440"
   ["/usr/local/bin/monodot-live-setup"]="0:0:755"
+  ["/usr/local/bin/monodot-build-ruby-bundles"]="0:0:755"
 )
 EOF
 
@@ -148,6 +149,41 @@ When = PostTransaction
 Depends = glibc
 Depends = sed
 Exec = /bin/sh -c "sed -i 's/^#\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen && locale-gen"
+EOF
+
+# Ruby tools from BlackArch (whatweb, cewl) run `bundle install` when installed. In the build
+# chroot that needs DNS (temporary resolver below) and a compiler (gcc/make in packages.x86_64).
+# Their own install step runs too early, so this hook re-runs the bundles after every package is
+# in place, then deletes the temporary resolver; NetworkManager writes the real one at boot.
+printf '# monodot-build-temp: deleted after package installation\nnameserver 1.1.1.1\nnameserver 9.9.9.9\n' > "$A/etc/resolv.conf"
+cat > "$A/usr/local/bin/monodot-build-ruby-bundles" <<'EOF'
+#!/bin/sh
+# remove from airootfs! (build-time only)
+for d in /usr/share/whatweb /usr/share/cewl; do
+  [ -f "$d/Gemfile" ] || continue
+  echo "monodot: bundling $(basename "$d")"
+  (cd "$d" && bundle config set --local path vendor/bundle \
+           && bundle config build.nokogiri --use-system-libraries \
+           && bundle install --quiet && chmod 644 Gemfile.lock) \
+    || echo "monodot: WARNING: bundle install failed in $d"
+done
+grep -q '^# monodot-build-temp' /etc/resolv.conf 2>/dev/null && rm -f /etc/resolv.conf
+rm -f /usr/local/bin/monodot-build-ruby-bundles
+exit 0
+EOF
+chmod 755 "$A/usr/local/bin/monodot-build-ruby-bundles"
+cat > "$A/etc/pacman.d/hooks/90-monodot-ruby-bundles.hook" <<'EOF'
+# remove from airootfs!
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = *
+
+[Action]
+Description = Installing Ruby gems for whatweb and cewl...
+When = PostTransaction
+Exec = /usr/local/bin/monodot-build-ruby-bundles
 EOF
 cat > "$A/etc/mkinitcpio.conf.d/archiso.conf" <<'EOF'
 HOOKS=(base udev plymouth microcode modconf kms memdisk archiso archiso_loop_mnt block filesystems keyboard)

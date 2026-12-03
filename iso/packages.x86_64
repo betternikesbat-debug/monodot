@@ -98,6 +98,9 @@ noto-fonts-emoji
 ttf-liberation
 # --- security tools (topic guides + per-tool docs via 'monodot-sec') ---
 blackarch-keyring
+gcc
+make
+pkgconf
 aircrack-ng
 amass
 arjun
