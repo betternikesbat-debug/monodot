@@ -1,0 +1,15 @@
+#!/bin/sh
+# monodot-dns-heal: runs before NetworkManager. Makes sure /etc/resolv.conf is a file
+# NetworkManager can write. systemd's tmpfiles rule creates /etc/resolv.conf as a link
+# to systemd-resolved's stub when the file is missing; monodot does not run
+# systemd-resolved, so that link points at nothing and every DNS lookup fails.
+f=/etc/resolv.conf
+[ -e "$f" ] && exit 0                                    # a file, or a link that resolves
+systemctl -q is-enabled systemd-resolved.service 2>/dev/null && exit 0   # resolved provides it
+rm -f "$f"
+if [ -f /usr/share/factory/etc/resolv.conf ]; then
+  install -m644 /usr/share/factory/etc/resolv.conf "$f"
+else
+  printf '# Resolver configuration file.\n# See resolv.conf(5) for details.\n' > "$f"; chmod 644 "$f"
+fi
+echo "monodot-dns-heal: /etc/resolv.conf was missing or a dangling link; restored it for NetworkManager"

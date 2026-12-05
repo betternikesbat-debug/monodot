@@ -154,7 +154,10 @@ EOF
 # Ruby tools from BlackArch (whatweb, cewl) run `bundle install` when installed. In the build
 # chroot that needs DNS (temporary resolver below) and a compiler (gcc/make in packages.x86_64).
 # Their own install step runs too early, so this hook re-runs the bundles after every package is
-# in place, then deletes the temporary resolver; NetworkManager writes the real one at boot.
+# in place, then puts back the stock /etc/resolv.conf from the filesystem package. The image MUST
+# ship that plain file: NetworkManager writes the real servers into it at boot. If it is missing,
+# systemd's tmpfiles rule replaces it with a link to systemd-resolved (not used here) and DNS dies.
+# iso/check-image.sh fails the build if this ever regresses.
 printf '# monodot-build-temp: deleted after package installation\nnameserver 1.1.1.1\nnameserver 9.9.9.9\n' > "$A/etc/resolv.conf"
 cat > "$A/usr/local/bin/monodot-build-ruby-bundles" <<'EOF'
 #!/bin/sh
@@ -167,7 +170,9 @@ for d in /usr/share/whatweb /usr/share/cewl; do
            && bundle install --quiet && chmod 644 Gemfile.lock) \
     || echo "monodot: WARNING: bundle install failed in $d"
 done
-grep -q '^# monodot-build-temp' /etc/resolv.conf 2>/dev/null && rm -f /etc/resolv.conf
+if grep -q '^# monodot-build-temp' /etc/resolv.conf 2>/dev/null; then
+  install -m644 /usr/share/factory/etc/resolv.conf /etc/resolv.conf   # stock file, owned by 'filesystem'
+fi
 rm -f /usr/local/bin/monodot-build-ruby-bundles
 exit 0
 EOF
@@ -248,6 +253,8 @@ ln -sf $S/NetworkManager-wait-online.service "$A/etc/systemd/system/network-onli
 ln -sf $S/bluetooth.service "$A/etc/systemd/system/bluetooth.target.wants/bluetooth.service"
 ln -sf $S/bluetooth.service "$A/etc/systemd/system/dbus-org.bluez.service"
 ln -sf $S/systemd-timesyncd.service "$A/etc/systemd/system/multi-user.target.wants/systemd-timesyncd.service"
+mkdir -p "$A/etc/systemd/system/NetworkManager.service.wants"
+ln -sf $S/monodot-dns-heal.service "$A/etc/systemd/system/NetworkManager.service.wants/monodot-dns-heal.service"
 
 # initialise the pacman keyring (archlinux + blackarch) on the live system, once
 cat > "$A/etc/systemd/system/monodot-pacman-init.service" <<'EOF'

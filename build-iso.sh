@@ -8,4 +8,5 @@ docker run --rm -v "$PWD":/src monodot-builder bash /src/iso/make-profile.sh
 rm -rf work/build out/*.iso; mkdir -p work/pkgcache
 docker run --rm --privileged "${P[@]}" -v "$PWD":/src -v "$PWD/work/pkgcache":/var/cache/pacman/pkg monodot-builder \
   mkarchiso -v -w /src/work/build -o /src/out /src/work/profile
+docker run --rm -v "$PWD":/src monodot-builder bash /src/iso/check-image.sh /src/work/build/x86_64/airootfs
 ls -lh out/

@@ -1,6 +1,6 @@
 # Maintainer: Monodot
 pkgname=monodot-theme
-pkgver=1.2.0
+pkgver=1.3.0
 pkgrel=1
 pkgdesc="Monodot desktop: monochrome dot-matrix Plasma 6 theme, widgets, login, boot splash and gaming defaults"
 arch=('any')
@@ -39,6 +39,10 @@ package() {
   install -Dm644 sysctl/80-monodot-gaming.conf -t "$pkgdir/usr/lib/sysctl.d"
   install -Dm644 modules-load/ntsync.conf -t "$pkgdir/usr/lib/modules-load.d"
   install -Dm644 zram/zram-generator.conf -t "$pkgdir/usr/lib/systemd"
+  # DNS: NetworkManager writes /etc/resolv.conf; heal a missing/dangling one before NM starts
+  install -Dm644 network/10-monodot-dns.conf -t "$pkgdir/usr/lib/NetworkManager/conf.d"
+  install -Dm755 network/monodot-dns-heal -t "$pkgdir/usr/lib/monodot"
+  install -Dm644 network/monodot-dns-heal.service -t "$pkgdir/usr/lib/systemd/system"
   install -Dm755 bin/monodot-install -t "$pkgdir/usr/bin"
   install -Dm644 applications/monodot-install.desktop -t "$s/applications"
 
@@ -55,10 +59,14 @@ package() {
   install -Dm644 $f/modules-uinput.conf "$pkgdir/usr/lib/modules-load.d/monodot-uinput.conf"
   install -d "$s/kwin/scripts" && cp -r --no-preserve=ownership $f/kwin/monodotfocus "$s/kwin/scripts/"
 
-  # ---- security guides & per-tool instructions ----
-  python3 sec/gen_sec.py "$s/monodot-sec"          # guides/, tools/, index.json, ETHICS.txt, packages.txt
+  # ---- security guides & per-tool instructions (plain-text .txt files) ----
+  python3 sec/gen_sec.py "$s/monodot-sec"          # START-HERE, guides/, tools/, index.json, ...
   install -Dm755 sec/bin/monodot-sec -t "$pkgdir/usr/bin"
-  install -Dm644 sec/monodot-sec.desktop -t "$s/applications"
+  install -Dm644 sec/monodot-sec.desktop sec/security-guides.desktop -t "$s/applications"
+  # a "Security Guides" folder of the .txt files on every new user's desktop
+  install -d "$pkgdir/etc/skel/Desktop/Security Guides"
+  cp -r --no-preserve=ownership "$s/monodot-sec/." "$pkgdir/etc/skel/Desktop/Security Guides/"
+  rm -f "$pkgdir/etc/skel/Desktop/Security Guides/index.json"
 
   find "$pkgdir" -type d -exec chmod 755 {} +
 }

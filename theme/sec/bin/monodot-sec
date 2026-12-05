@@ -3,14 +3,18 @@
 
   monodot-sec                      overview + how to use this
   monodot-sec topics               list the cybersecurity topics
-  monodot-sec guide <topic>        a topic: what it is, the workflow, its tools
+  monodot-sec guide <topic>        a topic: concepts, workflow, defence, its tools
   monodot-sec tools [topic]        list every tool (or just a topic's tools)
   monodot-sec tool <name>          how to USE one tool, with example commands
-  monodot-sec search <term>        find a topic or tool by keyword
+  monodot-sec search <term>        find a topic, tool or document by keyword
+  monodot-sec read <doc>           a standalone document (start, methodology,
+                                   legal, lab, reporting, glossary, learning-path)
   monodot-sec ethics               the authorised-use rules
+  monodot-sec files                where the plain-text files live (open in Kate)
 
-Guides and per-tool pages live under /usr/share/monodot-sec/. The guides never tell
-you how to run a tool — each tool has its own page (`monodot-sec tool <name>`).
+Everything is plain text under /usr/share/monodot-sec and is copied to the
+"Security Guides" folder on your desktop — open any file in a text editor. The
+guides never tell you how to run a tool; each tool has its own page.
 """
 import json
 import os
@@ -61,14 +65,17 @@ def cmd_overview(idx):
     print(h("monodot security") + f"  {RED}●{R}  authorised testing only" if tty
           else "monodot security  ●  authorised testing only")
     print()
-    print(f"{len(idx['topics'])} topics, {len(idx['tools'])} tools. Guides explain each area;")
-    print("each tool has its own page with example commands.\n")
+    print(f"{len(idx['topics'])} topics, {len(idx['tools'])} tools, "
+          f"{len(idx.get('docs', {}))} background documents. Guides explain each area;")
+    print("each tool has its own page with example commands. All of it is plain text.\n")
     print(h("Start here:"))
+    print("  monodot-sec read start          " + dot("how this is organised (read first)"))
     print("  monodot-sec topics              " + dot("the cybersecurity areas"))
     print("  monodot-sec guide recon         " + dot("read an area's guide + its tool list"))
     print("  monodot-sec tool nmap           " + dot("how to use one tool"))
-    print("  monodot-sec search password     " + dot("find a topic or tool"))
+    print("  monodot-sec search password     " + dot("find a topic, tool or document"))
     print("  monodot-sec ethics              " + dot("the rules — read them"))
+    print("  monodot-sec files               " + dot("open the .txt files in an editor"))
     print()
     print(f"{ASH}Everything here is for systems you own or are authorised to test.{R}" if tty
           else "Everything here is for systems you own or are authorised to test.")
@@ -87,7 +94,7 @@ def cmd_guide(idx, args):
     if not args or args[0] not in idx["topics"]:
         print("usage: monodot-sec guide <topic>\ntopics: " + ", ".join(idx["topics"]))
         return 1
-    if not show(os.path.join(BASE, "guides", f"{args[0]}.md")):
+    if not show(os.path.join(BASE, "guides", f"{args[0]}.txt")):
         sys.exit("guide file missing")
 
 
@@ -100,7 +107,7 @@ def cmd_tools(idx, args):
         head = f"all tools ({len(names)})"
     print(f"{PAPER}{head}{R}\n" if sys.stdout.isatty() else f"{head}\n")
     for n in names:
-        print(f"  {n:<16} {idx['tools'][n]['oneliner']}")
+        print(f"  {n:<20} {idx['tools'][n]['oneliner']}")
     print("\nHow to use one:  monodot-sec tool <name>")
 
 
@@ -119,8 +126,49 @@ def cmd_tool(idx, args):
         else:
             print(f"unknown tool '{name}'. try: monodot-sec search {name}")
             return 1
-    if not show(os.path.join(BASE, "tools", f"{name}.md")):
+    if not show(os.path.join(BASE, "tools", f"{name}.txt")):
         sys.exit("tool page missing")
+
+
+def cmd_read(idx, args):
+    docs = idx.get("docs", {})
+    aliases = {"learning": "learning-path", "path": "learning-path",
+               "ethics": "legal", "rules": "legal", "methodolgy": "methodology"}
+    if not args:
+        print("usage: monodot-sec read <doc>\ndocuments: " + ", ".join(docs))
+        return 1
+    key = args[0].lower()
+    key = aliases.get(key, key)
+    if key not in docs:
+        hits = [d for d in docs if key in d]
+        if len(hits) == 1:
+            key = hits[0]
+        else:
+            print("documents: " + ", ".join(docs))
+            return 1
+    if not show(os.path.join(BASE, docs[key]["file"])):
+        sys.exit("document missing")
+
+
+def cmd_files(idx):
+    desktop = os.path.expanduser("~/Desktop/Security Guides")
+    print("The guides and tool pages are plain-text (.txt) files you can open in")
+    print("Kate, KWrite or any editor. They live in two places:\n")
+    print(f"  {BASE}")
+    if os.path.isdir(desktop):
+        print(f"  {desktop}   (a copy on your desktop)")
+    print("\nOpen the folder now:")
+    opener = shutil.which("dolphin") or shutil.which("xdg-open")
+    target = desktop if os.path.isdir(desktop) else BASE
+    if opener and os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
+        try:
+            subprocess.Popen([opener or "xdg-open", target],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            print(f"  (opening {target} …)")
+            return 0
+        except Exception:
+            pass
+    print(f"  xdg-open '{target}'")
 
 
 def cmd_search(idx, args):
@@ -135,13 +183,16 @@ def cmd_search(idx, args):
     for n, t in idx["tools"].items():
         if term in n or term in t["title"].lower() or term in t["oneliner"].lower():
             hits.append(("tool", n, t["oneliner"]))
+    for slug, d in idx.get("docs", {}).items():
+        if term in slug or term in d["title"].lower():
+            hits.append(("doc", slug, d["title"]))
     if not hits:
         print(f"nothing matches '{term}'.")
         return 1
     for kind, name, desc in hits:
         tag = f"{RED}{kind:<5}{R}" if sys.stdout.isatty() else f"{kind:<5}"
-        print(f"  {tag} {name:<16} {desc}")
-    print("\nOpen:  monodot-sec guide <topic>   |   monodot-sec tool <name>")
+        print(f"  {tag} {name:<20} {desc}")
+    print("\nOpen:  monodot-sec guide <topic> | tool <name> | read <doc>")
 
 
 def main():
@@ -156,14 +207,20 @@ def main():
         "guide": lambda: cmd_guide(idx, rest), "guides": lambda: cmd_guide(idx, rest),
         "tools": lambda: cmd_tools(idx, rest), "list": lambda: cmd_tools(idx, rest),
         "tool": lambda: cmd_tool(idx, rest),
+        "read": lambda: cmd_read(idx, rest), "doc": lambda: cmd_read(idx, rest),
+        "docs": lambda: cmd_read(idx, rest),
+        "files": lambda: cmd_files(idx), "open": lambda: cmd_files(idx),
         "search": lambda: cmd_search(idx, rest), "find": lambda: cmd_search(idx, rest),
         "ethics": lambda: show(os.path.join(BASE, "ETHICS.txt")),
     }
     fn = table.get(cmd)
     if not fn:
-        # bare `monodot-sec nmap` -> treat as a tool name
         if cmd in idx["tools"]:
             return cmd_tool(idx, [cmd]) or 0
+        if cmd in idx["topics"]:
+            return cmd_guide(idx, [cmd]) or 0
+        if cmd in idx.get("docs", {}):
+            return cmd_read(idx, [cmd]) or 0
         print(f"unknown command '{cmd}'. run: monodot-sec help")
         return 1
     return fn() or 0

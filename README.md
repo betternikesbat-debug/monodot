@@ -17,7 +17,7 @@ Lutris, gamescope, MangoHud and GameMode.
 | GOG          | **Heroic** Flatpak, preinstalled. GOG has not released a Linux Galaxy client; one is announced for 2027 |
 | other stores | Lutris (Battle.net, EA, Ubisoft, emulators)                                         |
 | tuning       | gamescope, MangoHud (themed), GameMode, zram swap (zstd), split-lock penalty off, `vm.max_map_count` raised, Baloo file indexing off |
-| security     | 74 pentest tools across 10 topics, per-topic guides + per-tool how-to via `monodot-sec` (authorised use only) |
+| security     | 126 pentest/defensive tools across 15 topics; a plain-text guide per topic + a how-to page per tool, readable in an editor or via `monodot-sec` (authorised use only) |
 
 ## The design (see `DESIGN.md`)
 
@@ -124,35 +124,44 @@ a game's executable. Focus mode is a strong commitment device, not a security bo
 
 ## Security tools
 
-monodot ships a curated set of **74 penetration-testing and security tools** across 10
-topics, with a guide for each topic and a separate how-to page for every tool — browsed
-with the `monodot-sec` program. Core tools come from Arch's repos; the rest from the
-[BlackArch](https://blackarch.org) repo, which is added to the system so you can update them.
+monodot ships a curated set of **126 penetration-testing and defensive tools** across 15
+topics, with a plain-text guide for each topic and a separate how-to page for every tool,
+plus seven background documents (ethics, methodology, lab setup, reporting, a glossary and
+a learning path). Everything is a `.txt` file: open the **Security Guides** folder on the
+desktop in Kate/KWrite, or browse the same content with the `monodot-sec` program. Core
+tools come from Arch's repos; the rest from the [BlackArch](https://blackarch.org) repo,
+which is added to the system so you can update them.
 
 > **Authorised testing only.** These tools are for your own systems, lab targets you own,
 > and engagements you have *written* permission to test. Using them against systems you do
 > not own or lack permission to test is illegal in most countries. Run `monodot-sec ethics`.
 
 ```bash
-monodot-sec topics            # the 10 areas: recon, web, passwords, wireless, network,
-                              # exploitation, reversing, forensics, stego, defense
-monodot-sec guide recon       # a topic: what it is, the workflow, and its tools
+monodot-sec read start        # how the material is organised (read this first)
+monodot-sec topics            # the 15 areas (osint, recon, web, ... defense)
+monodot-sec guide recon       # a topic: concepts, workflow, defence, pitfalls, tools
 monodot-sec tool nmap         # how to USE one tool, with example commands
-monodot-sec search hash       # find a topic or tool by keyword
+monodot-sec search hash       # find a topic, tool or document by keyword
+monodot-sec read methodology  # background docs: methodology, lab, reporting, glossary …
 monodot-sec ethics            # the rules of the road
 ```
 
-The split the brief asked for: **guides** (`/usr/share/monodot-sec/guides/<topic>.md`)
-explain each area and list its tools but never how to run them; each tool's **instructions**
-live in its own file (`/usr/share/monodot-sec/tools/<tool>.md`), surfaced by
-`monodot-sec tool <name>`. All of it is generated from one source, `theme/sec/gen_sec.py`.
+The split the brief asked for: **guides** (`/usr/share/monodot-sec/guides/<topic>.txt`)
+explain each area — the mental model, the workflow, how defenders stop it, the common
+pitfalls — and list its tools, but never how to run them; each tool's **instructions**
+live in its own file (`/usr/share/monodot-sec/tools/<tool>.txt`), surfaced by
+`monodot-sec tool <name>`. Everything is plain text, also copied to the **Security Guides**
+folder on the desktop. All of it is generated from one source, `theme/sec/gen_sec.py`,
+and the build fails if any documented tool is missing from the ISO.
 
-Topics and a few of their tools: **recon** (nmap, rustscan, amass, enum4linux-ng),
-**web** (ZAP, sqlmap, ffuf, nuclei, wpscan), **passwords** (hashcat, john, hydra, seclists),
-**wireless** (aircrack-ng, wifite, bettercap), **network** (wireshark, responder, bettercap),
-**exploitation** (metasploit, impacket, netexec, searchsploit), **reversing** (ghidra, radare2,
-gdb), **forensics** (volatility3, sleuthkit, yara), **stego** (zsteg, stegseek, binwalk),
-**defense** (lynis, chkrootkit, clamav).
+The 15 topics: **osint** (theHarvester, spiderfoot, recon-ng), **recon** (nmap, rustscan,
+amass), **web** (ZAP, sqlmap, ffuf, nuclei, dalfox), **passwords** (hashcat, john, hydra,
+seclists), **ad** (netexec, impacket, bloodhound-python, kerbrute, certipy), **wireless**
+(aircrack-ng, wifite, kismet), **network** (wireshark, responder, bettercap), **exploitation**
+(metasploit, impacket, searchsploit), **privesc** (linpeas/winpeas, pspy, lse), **reversing**
+(ghidra, radare2, gdb, pwndbg), **ctf** (pwntools, RsaCtfTool, xortool), **mobile** (jadx,
+frida, objection, adb), **forensics** (volatility3, sleuthkit, testdisk, yara), **stego**
+(zsteg, stegseek, binwalk), **defense** (lynis, suricata, osquery, chainsaw, clamav).
 
 Practise legally on scanme.nmap.org, HackTheBox, TryHackMe, the PortSwigger Academy,
 OWASP Juice Shop, and the DVWA / Metasploitable VMs.
@@ -166,9 +175,13 @@ OWASP Juice Shop, and the DVWA / Metasploitable VMs.
   in the boot menu: it uses the open-source nouveau/NVK driver, and the installer keeps that choice.
   The desktop works, but games run slowly. NVIDIA's legacy 580 driver, which would be faster, is not in Arch's official repos.
 - Steam itself downloads about 300 MB on first launch, so it needs a network connection.
-- The live ISO is large (~7 GB): Heroic's Flatpak runtimes plus ~8 GB of security tools
-  (seclists wordlists, Ghidra and Metasploit are the biggest). It is a gaming **and** security
-  distro; that is the cost.
+- The live ISO is large (~7.5 GB): Heroic's Flatpak runtimes plus ~9 GB of security tools
+  (seclists wordlists, Ghidra, Metasploit and the maltego/jadx JVM tooling are the biggest).
+  It is a gaming **and** security distro; that is the cost.
+- **DNS:** NetworkManager owns `/etc/resolv.conf` and writes the servers it is given; monodot
+  does not run systemd-resolved. A one-shot `monodot-dns-heal` service restores the file
+  before NetworkManager starts if it is ever missing, so name resolution works out of the box
+  on both the live and installed systems.
 - Security tools come partly from the BlackArch repo, which is rolling and occasionally ships
   a broken package; if a system update fails on one, it is usually transient.
 

@@ -1,0 +1,11 @@
+[Unit]
+Description=Make sure /etc/resolv.conf exists for NetworkManager
+After=systemd-tmpfiles-setup.service local-fs.target
+Before=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/monodot/monodot-dns-heal
+
+[Install]
+WantedBy=NetworkManager.service

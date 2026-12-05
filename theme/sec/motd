@@ -1,12 +1,18 @@
 
   monodot  ●  security edition
 
-  Cybersecurity tools are preloaded. For guides and how-to-use instructions:
+  Cybersecurity tools are preloaded, with a plain-text guide for every topic
+  and a how-to page for every tool. Two ways to read them:
 
-      monodot-sec topics          list the topics (recon, web, passwords, ...)
+    • Desktop:  open the "Security Guides" folder (on your desktop / home) and
+                double-click any .txt file — it opens in the Kate editor.
+
+    • Terminal: the monodot-sec program browses the same content —
+
+      monodot-sec read start      how it is organised (read this first)
+      monodot-sec topics          list the 15 topics (osint, recon, web, ...)
       monodot-sec guide <topic>   a topic's guide and its tools
       monodot-sec tool <name>     how to use one tool (e.g. monodot-sec tool nmap)
       monodot-sec ethics          the rules — authorised testing ONLY
 
   These tools are only for systems you own or are authorised to test.
-

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Security Guides (folder)
+GenericName=Cybersecurity guides
+Comment=Open the plain-text security guides and per-tool how-to files
+Exec=xdg-open /usr/share/monodot-sec
+Icon=folder-documents
+Terminal=false
+Categories=Security;System;Documentation;
+Keywords=security;guides;pentest;notes;reference;
