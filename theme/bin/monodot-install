@@ -103,6 +103,19 @@ EOF
 cat > /mnt/etc/mkinitcpio.conf.d/monodot.conf <<'EOF'
 HOOKS=(base udev plymouth autodetect microcode modconf kms keyboard keymap block filesystems fsck)
 EOF
+# ---- network: keep the connections made in the live session ----
+# The copy above comes from the pristine image, so a Wi-Fi network joined in the live session
+# would be lost and a Wi-Fi-only machine would boot offline. Copy the saved profiles, made
+# system-wide: their "permissions=user:live" line names a user that does not exist after
+# install, which would hide the profile. A password kept in the live user's wallet is not in
+# the file; NetworkManager then asks for it once, after the first login.
+mkdir -p /mnt/etc/NetworkManager/system-connections
+for f in /etc/NetworkManager/system-connections/*.nmconnection; do
+  [[ -f $f && ! -L $f ]] || continue
+  dst="/mnt/etc/NetworkManager/system-connections/${f##*/}"
+  sed '/^permissions=/d' "$f" > "$dst"
+  chown root:root "$dst"; chmod 600 "$dst"     # NetworkManager ignores profiles others can read
+done
 genfstab -U /mnt > /mnt/etc/fstab
 rm -f /mnt/etc/machine-id && systemd-machine-id-setup --root=/mnt >/dev/null
 
