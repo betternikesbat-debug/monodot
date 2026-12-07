@@ -133,19 +133,26 @@ echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel && chmod 440 /etc/sudo
 passwd -l root >/dev/null
 pacman-key --init >/dev/null 2>&1 && pacman-key --populate archlinux blackarch >/dev/null 2>&1 || true
 mkinitcpio -P >/dev/null
-# --variables=yes: inside a chroot bootctl otherwise skips the firmware boot entry without a
-# word (seen in testing: no "Linux Boot Manager" entry, and the firmware fell through to its
-# shell). Fall back to no NVRAM entry only if the firmware refuses the write. The disk still
-# boots through the removable-media path (EFI/BOOT/BOOTX64.EFI), but say so: some firmware
-# only boots disks that have an entry, and the user then has to pick it once.
-if ! err=$(bootctl --esp-path=/boot --variables=yes install 2>&1 >/dev/null); then
-  bootctl --esp-path=/boot --variables=no install >/dev/null
-  printf '%s\n' "! the firmware refused a boot entry (${err##*$'\n'})." \
-    "  the disk boots via the standard fallback path; if it does not start, choose it once" \
-    "  in the firmware's boot menu (often F12, F11 or Esc at power-on)." >&2
-fi
 systemctl enable sddm NetworkManager monodot-dns-heal bluetooth systemd-timesyncd >/dev/null 2>&1
 CHROOT
+# ---- boot loader ----
+# Installed from the live system with --root, not inside arch-chroot. In the chroot bootctl
+# cannot look up the ESP's partition, so it either skips the firmware boot entry or (forced
+# with --variables=yes) writes one with an all-zero partition GUID that no firmware can follow:
+# both seen in testing, and the machine fell through to the firmware shell. Out here the
+# partition is probed for real. --root takes the boot loader files and the machine ID from
+# the new system. If the firmware refuses the entry, install the files anyway: the disk then
+# boots through the removable-media path (EFI/BOOT/BOOTX64.EFI), which some firmware skips.
+nvram_hint="  the disk boots via the standard fallback path; if it does not start, choose it once
+  in the firmware's boot menu (often F12, F11 or Esc at power-on)."
+if ! err=$(bootctl --root=/mnt --esp-path=/boot --variables=yes install 2>&1 >/dev/null); then
+  bootctl --root=/mnt --esp-path=/boot --variables=no install >/dev/null
+  printf '%s\n%s\n' "! the firmware refused a boot entry (${err##*$'\n'})." "$nvram_hint" >&2
+# the saved entry must point at this disk's ESP (an all-zero GUID means the probe failed)
+elif ! grep -qi "by-partuuid/$(blkid -s PARTUUID -o value "${P}1")" \
+       <<<"$(bootctl --esp-path=/mnt/boot --no-pager status 2>/dev/null || true)"; then
+  printf '%s\n%s\n' "! no firmware boot entry for this disk was saved." "$nvram_hint" >&2
+fi
 printf '%s:%s\n' "$USERNAME" "$PW1" | arch-chroot /mnt chpasswd
 # DNS: the installed system starts from a plain, empty /etc/resolv.conf that NetworkManager
 # fills in at boot: never a missing file, a link to systemd-resolved (which monodot does not

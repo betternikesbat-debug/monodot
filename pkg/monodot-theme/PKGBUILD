@@ -1,6 +1,6 @@
 # Maintainer: Monodot
 pkgname=monodot-theme
-pkgver=1.3.3
+pkgver=1.3.4
 pkgrel=1
 pkgdesc="Monodot desktop: monochrome dot-matrix Plasma 6 theme, widgets, login, boot splash and gaming defaults"
 arch=('any')
