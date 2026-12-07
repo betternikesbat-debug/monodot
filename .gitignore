@@ -2,7 +2,8 @@ work/
 out/
 repo/
 pkg/out/
-pkg/monodot-theme/pkg/
-pkg/monodot-theme/src/
+pkg/*/pkg/
+pkg/*/src/
 builder/ca-bundle.crt
 __pycache__/
+pkg/sources/

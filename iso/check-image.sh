@@ -20,9 +20,7 @@ elif [[ -f $SRC ]]; then
     || { echo "check-image: cannot read $SRC" >&2; exit 2; }
   A=$T/root
   unsquashfs -q -f -d "$A" "$SRC" etc usr/lib/NetworkManager usr/share/monodot-sec/index.json \
-    usr/share/monodot-sec/packages.txt var/lib/pacman/local root \
-    usr/share/whatweb/Gemfile.lock usr/share/whatweb/.bundle \
-    usr/share/cewl/Gemfile.lock usr/share/cewl/.bundle >/dev/null \
+    usr/share/monodot-sec/packages.txt var/lib/pacman/local >/dev/null \
     || { echo "check-image: cannot extract from $SRC" >&2; exit 2; }
 else
   echo "check-image: $SRC not found" >&2; exit 2
@@ -46,19 +44,18 @@ chk "monodot-dns-heal runs before NetworkManager" \
   bash -c "grep -qxF -e etc/systemd/system/NetworkManager.service.wants/monodot-dns-heal.service \
                      -e usr/lib/systemd/system/NetworkManager.service.wants/monodot-dns-heal.service '$L'"
 chk "NetworkManager is enabled"                          has etc/systemd/system/multi-user.target.wants/NetworkManager.service
-# build-only helpers must be gone
-chk "build-time ruby helper removed"                     bash -c "! grep -qxF usr/local/bin/monodot-build-ruby-bundles '$L'"
-chk "build-time pacman hooks removed"                    bash -c "! grep -q '^etc/pacman.d/hooks/.*monodot-ruby' '$L'"
-# Ruby security tools: gems installed frozen from monodot's pinned, checksummed lockfiles
-PINS=$(dirname "$(readlink -f "$0")")/ruby-gems
-for t in whatweb cewl; do
-  chk "$t has its Ruby gems bundled"                     has "usr/share/$t/vendor/bundle"
-  chk "$t's Gemfile.lock is monodot's pinned one"        cmp -s "$A/usr/share/$t/Gemfile.lock" "$PINS/$t/Gemfile.lock"
-  chk "$t's Bundler config is frozen"                    grep -q '^BUNDLE_FROZEN: "true"' "$A/usr/share/$t/.bundle/config"
+# build-only pacman hooks must be gone (archiso's zzzz99 hook removes them)
+chk "build-time pacman hooks removed"                    bash -c "! grep -qE '^etc/pacman.d/hooks/(40-locale-gen|.*monodot)' '$L'"
+# Supply chain: no installed package may fetch code from the network in its install script
+# (BlackArch's whatweb/cewl/evil-winrm/certipy did, as root; monodot builds those itself).
+# Such a script runs again on every upgrade of an installed system, unpinned.
+netfetch=$(grep -lE 'bundle install|gem install|pip3? install|npm (install|ci)|yarn (install|add)|cargo install|go (get|install)|composer install|git clone|curl |wget ' \
+             "$A"/var/lib/pacman/local/*/install 2>/dev/null | sed 's#.*/local/##; s#/install##' | tr '\n' ' ')
+chk "no package install script downloads code${netfetch:+ (offenders: $netfetch)}" test -z "$netfetch"
+for t in whatweb cewl evil-winrm certipy; do
+  chk "$t is monodot's pinned build (monodot-$t)"        test -n "$(ls -d "$A"/var/lib/pacman/local/monodot-$t-[0-9]* 2>/dev/null)"
 done
-chk "build-time gem pins removed"                        bash -c "! grep -q '^usr/local/share/monodot-build-gems' '$L'"
-chk "no Bundler config or cache left in /root"           bash -c "! grep -qE '^root/\.(bundle|gem)(/|$)' '$L'"
-chk "/root is private (750)"                             test "$(stat -c %a "$A/root" 2>/dev/null)" = 750
+chk "no package-manager caches left in /root"            bash -c "! grep -qE '^root/\.(bundle|gem|cache/pip|npm)(/|$)' '$L'"
 # security guides (plain text) and per-tool pages
 S=$A/usr/share/monodot-sec
 chk "monodot-sec index present"                          test -s "$S/index.json"

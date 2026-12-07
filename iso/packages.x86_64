@@ -107,7 +107,7 @@ arjun
 bettercap
 bind
 binwalk
-cewl
+monodot-cewl
 checksec
 chkrootkit
 clamav
@@ -166,7 +166,7 @@ tcpreplay
 termshark
 volatility3
 wafw00f
-whatweb
+monodot-whatweb
 whois
 wifite
 wireshark-qt
@@ -197,8 +197,8 @@ smbmap
 kerbrute
 bloodhound-python
 python-ldapdomaindump
-certipy
-evil-winrm
+monodot-certipy
+monodot-evil-winrm
 hcxdumptool
 kismet
 peass

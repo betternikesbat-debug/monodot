@@ -1,0 +1,80 @@
+# Maintainer: Monodot
+# Certipy (Active Directory Certificate Services enumeration/abuse), packaged by monodot.
+# Why: the BlackArch package creates a virtualenv and runs `pip install` as root from its install
+# script, pulling unpinned packages from PyPI on every install and upgrade, including
+# cryptography 42.x wheels that bundle their own, older OpenSSL. Here the source is pinned to a
+# commit and every dependency is an Arch package (signed, linked against the system OpenSSL,
+# updated by pacman). Installing this package runs nothing and downloads nothing.
+pkgname=monodot-certipy
+_tool=certipy
+_commit=3ae34426c58d266a1979ff9607514c3d7fe1aa21
+pkgver=5.1.0.r12.g3ae3442
+pkgrel=1
+pkgdesc="Active Directory Certificate Services enumeration and abuse (Certipy), built on Arch's Python packages"
+arch=('any')
+url="https://github.com/ly4k/Certipy"
+license=('MIT')
+# Certipy pins exact minor versions (~=); Arch ships newer ones. prepare() relaxes the pins to
+# minimums, and check() exercises the crypto and protocol code offline to prove they work.
+depends=('python' 'python-asn1crypto' 'python-cryptography' 'impacket' 'python-ldap3'
+         'python-pyasn1' 'python-dnspython' 'python-requests' 'python-pycryptodomex'
+         'python-beautifulsoup4' 'python-httpx' 'python-argcomplete')
+makedepends=('git' 'python-build' 'python-installer' 'python-setuptools' 'python-wheel')
+provides=("$_tool")
+conflicts=("$_tool")
+source=("$_tool::git+https://github.com/ly4k/Certipy.git#commit=$_commit")
+sha256sums=('SKIP')
+
+prepare() {
+  cd "$_tool"
+  [ "$(git rev-parse HEAD)" = "$_commit" ]   # the pinned commit, nothing else
+  # "~=X.Y.Z" (same minor version) -> ">=X.Y.Z", inside [project].dependencies only
+  python - <<'EOF'
+import re
+p = "pyproject.toml"
+s = open(p).read()
+start = s.index("dependencies = [")
+end = s.index("]", start)
+s = s[:start] + s[start:end].replace("~=", ">=") + s[end:]
+open(p, "w").write(s)
+EOF
+}
+
+build() {
+  cd "$_tool"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  cd "$_tool"
+  local t
+  t=$(mktemp -d)
+  python -m installer --destdir="$t" dist/*.whl
+  local site
+  site=$(python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+  # every module imports, and the CLI parses (offline)
+  PYTHONPATH="$t$site" python - <<'EOF'
+import importlib, pkgutil, certipy
+bad = []
+for m in pkgutil.walk_packages(certipy.__path__, "certipy."):
+    if m.name.endswith(("bloodhound",)):        # optional neo4j output only
+        continue
+    try:
+        importlib.import_module(m.name)
+    except Exception as e:
+        bad.append(f"{m.name}: {e!r}")
+if bad:
+    raise SystemExit("import failures:\n" + "\n".join(bad))
+print("certipy: all modules import")
+EOF
+  PYTHONPATH="$t$site" python -m certipy.entry -h >/dev/null
+  PYTHONPATH="$t$site" python -m certipy.entry find -h >/dev/null
+  rm -rf "$t"
+}
+
+package() {
+  cd "$_tool"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

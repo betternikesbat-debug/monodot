@@ -20,3 +20,11 @@ RUN set -eux; \
         'https://mirror.cyberbits.eu/blackarch/$repo/os/$arch' >> /etc/pacman.conf; \
     pacman -Sy --noconfirm; \
     rm -f /tmp/ba-keyring.pkg.tar.zst
+# Build and smoke-test the monodot-packaged security tools (pkg/monodot-*): Ruby/Bundler and
+# compilers for the vendored gems' native extensions, Python build tools, and Certipy's
+# runtime dependencies (taken from Arch's signed repos, not PyPI).
+RUN pacman -Syu --noconfirm --needed ruby ruby-bundler ruby-erb readline \
+        python-build python-installer python-setuptools python-wheel \
+        python-asn1crypto python-cryptography impacket python-ldap3 python-pyasn1 python-dnspython \
+        python-requests python-pycryptodome python-beautifulsoup4 python-httpx python-argcomplete && \
+    pacman -Scc --noconfirm

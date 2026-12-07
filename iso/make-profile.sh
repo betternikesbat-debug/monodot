@@ -27,8 +27,6 @@ file_permissions=(
   ["/etc/sudoers.d"]="0:0:750"
   ["/etc/sudoers.d/10-live"]="0:0:440"
   ["/usr/local/bin/monodot-live-setup"]="0:0:755"
-  ["/usr/local/bin/monodot-build-ruby-bundles"]="0:0:755"
-  ["/root"]="0:0:750"
 )
 EOF
 
@@ -152,38 +150,14 @@ Depends = sed
 Exec = /bin/sh -c "sed -i 's/^#\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen && locale-gen"
 EOF
 
-# Ruby tools from BlackArch (whatweb, cewl) need gems that are not Arch packages. Their own
-# scriptlets run an unpinned `bundle install` as root; the image has NO /etc/resolv.conf while
-# packages install, so those fail harmlessly and fetch nothing. Once everything is installed,
-# the hook below runs iso/ruby-gems/build-ruby-bundles.sh: it alone gets a temporary resolver,
-# installs the gems frozen from monodot's checksummed lockfiles (iso/ruby-gems/<tool>/), and
-# leaves the stock, empty /etc/resolv.conf that NetworkManager fills in at boot.
-# iso/check-image.sh fails the build if any of that regresses. See iso/ruby-gems/README.md.
-install -m755 /src/iso/ruby-gems/build-ruby-bundles.sh "$A/usr/local/bin/monodot-build-ruby-bundles"
-# Second lock, for builds behind an HTTP(S) proxy: pacman hands its environment (proxy, HOME=/root)
-# to scriptlets, and a proxy needs no local DNS. This Bundler setting points rubygems.org at a
-# dead address, so the packages' own `bundle install` cannot fetch anything either way. The
-# hook deletes it before the pinned install, and check-image.sh fails if it ships.
-install -d -m750 "$A/root" "$A/root/.bundle"
-printf -- '---\nBUNDLE_MIRROR__HTTPS://RUBYGEMS__ORG/: "http://127.0.0.1:9/blocked-until-the-pinned-install"\n' \
-  > "$A/root/.bundle/config"
-for t in whatweb cewl; do
-  install -Dm644 /src/iso/ruby-gems/$t/Gemfile /src/iso/ruby-gems/$t/Gemfile.lock \
-    -t "$A/usr/local/share/monodot-build-gems/$t"
-done
-cat > "$A/etc/pacman.d/hooks/90-monodot-ruby-bundles.hook" <<'EOF'
-# remove from airootfs!
-[Trigger]
-Operation = Install
-Operation = Upgrade
-Type = Package
-Target = *
-
-[Action]
-Description = Installing Ruby gems for whatweb and cewl...
-When = PostTransaction
-Exec = /usr/local/bin/monodot-build-ruby-bundles
-EOF
+# DNS during the build: none. /etc/resolv.conf is the stock, empty file from the start, so no
+# package install script can reach the network. (whatweb, cewl, evil-winrm and certipy used to
+# fetch gems/pip packages from theirs; monodot now builds them itself with every dependency
+# pinned and checksummed, see pkg/README.md, and check-image.sh fails the build if any installed
+# package's install script fetches from the network.) NetworkManager writes the real servers
+# into this file at boot.
+printf '# Resolver configuration file.\n# See resolv.conf(5) for details.\n' > "$A/etc/resolv.conf"
+chmod 644 "$A/etc/resolv.conf"
 cat > "$A/etc/mkinitcpio.conf.d/archiso.conf" <<'EOF'
 HOOKS=(base udev plymouth microcode modconf kms memdisk archiso archiso_loop_mnt block filesystems keyboard)
 COMPRESSION="zstd"

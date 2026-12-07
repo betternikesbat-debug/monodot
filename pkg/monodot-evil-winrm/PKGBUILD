@@ -1,0 +1,124 @@
+# Maintainer: Monodot
+# WinRM shell for authorised Windows pentesting (evil-winrm), packaged by monodot with its Ruby gems vendored.
+# Why: the BlackArch package runs `bundle install` as root from its install script, fetching
+# unpinned gems from rubygems.org on every install and upgrade. Here the upstream source is pinned
+# to a commit, every gem is a source file checked by sha256 (the lockfile's CHECKSUMS), and the
+# gems are installed at build time with Bundler frozen and offline. Installing this package runs
+# nothing and downloads nothing.
+# Regenerate the gem arrays with pkg/vendor-gems.py after changing Gemfile.lock (see pkg/README.md).
+pkgname=monodot-evil-winrm
+_tool=evil-winrm
+_commit=64d8e0f962d239643c4efadacce9f716bd5cb775
+pkgver=4.1
+pkgrel=1
+pkgdesc="WinRM shell for authorised Windows pentesting (evil-winrm) with pinned, vendored gems (no network at install)"
+arch=('x86_64')
+url="https://github.com/Hackplayers/evil-winrm"
+license=('LGPL-3.0-or-later')
+depends=('ruby' 'ruby-bundler' 'ruby-erb' 'readline')
+makedepends=('git' 'gcc' 'make')
+provides=("$_tool")
+conflicts=("$_tool")
+options=('!debug' '!lto')
+_gems=(
+  'base64-0.3.0.gem'
+  'benchmark-0.5.0.gem'
+  'bigdecimal-4.1.3.gem'
+  'builder-3.3.0.gem'
+  'csv-3.3.7.gem'
+  'ffi-1.17.4-x86_64-linux-gnu.gem'
+  'fileutils-1.8.1.gem'
+  'gssapi-1.3.1.gem'
+  'gyoku-1.4.0.gem'
+  'httpclient-2.11.0.gem'
+  'io-console-0.9.5.gem'
+  'logger-1.7.0.gem'
+  'mutex_m-0.3.0.gem'
+  'nori-2.9.1.gem'
+  'readline-0.0.4.gem'
+  'readline-ext-0.2.0.gem'
+  'reline-0.7.0.gem'
+  'rexml-3.4.5.gem'
+  'rubyntlm-0.6.8.gem'
+  'rubyzip-3.7.1.gem'
+  'stringio-3.2.0.gem'
+  'syslog-0.4.0.gem'
+  'winrm-2.4.2.gem'
+  'winrm-fs-1.3.7.gem'
+)
+_gem_sha256=(
+  '27337aeabad6ffae05c265c450490628ef3ebd4b67be58257393227588f5a97b'
+  '465df122341aedcb81a2a24b4d3bd19b6c67c1530713fd533f3ff034e419236c'
+  '61ebe1e5e559bdc3cc6f2c0ee7f427321fc838f59611c294356eb04d6e21cf66'
+  '497918d2f9dca528fdca4b88d84e4ef4387256d984b8154e9d5d3fe5a9c8835f'
+  '15a3f16f6628da8664d455eb634e7f22031bcf53044923caf56975109e71b9f8'
+  '9d3db14c2eae074b382fa9c083fe95aec6e0a1451da249eab096c34002bc752d'
+  '2d541a1ee34a9ed5c4f054be8fb819a26b5d654488a31dc8806917cf448b9cc3'
+  'c51cf30842ee39bd93ce7fc33e20405ff8a04cda9dec6092071b61258284aee1'
+  '389d887384c777f271cb9377bb642f20bbe0c633d1ef5af78569d4db53c1a2cd'
+  '9ebadb93fa2815f1916932546db49dc03e85902af04deb2c4a6ddf7bbd54ea89'
+  '83dd9bbf4c4680416629245b39cd4212eb5f4d9a4ea91804870c1f6b846414d5'
+  '196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203'
+  'cfcb04ac16b69c4813777022fdceda24e9f798e48092a2b817eb4c0a782b0751'
+  '72dd12420ccb3f62c32466c2e4d8ab1cc08ae525c2488f30524be6ee8cb6e606'
+  '6138eef17be2b98298b672c3ea63bf9cb5158d401324f26e1e84f235879c1d6a'
+  '490ad4a5534243c554b05db6f2dd364c61aea4759fa7613692a5e5c74ec3eaa8'
+  '5b012d8e55dbf9d450f12bde2cf7d15ff546ae80b3f8f3b30e570d431815583d'
+  '65533089925a7cdfd416ba865d44f5bb1d13e106a3d7f2551de678e7bcd3be24'
+  '054aa45ffcae40db4020d3e41da41f40427aa8733181a2b87751f04ba53ca0d5'
+  '483aa0f698822a290c0edf2aee6f41bc80870878cb5cd74af03b48d006c85e9e'
+  'c37cb2e58b4ffbd33fe5cd948c05934af997b36e0b6ca6fdf43afa234cf222e1'
+  'c4c38ae982fe72903ec41094b5e5f2dcbbc66f510d0225c9702e5e980d827472'
+  '1dd3377cb9e414097b23718af5640b0bff726889f6cce2542985417c1c78abca'
+  '90317105577b8ab1b5c5cc90b414f5052a0a291d56000793e5e2fd31b009e05f'
+)
+source=("$_tool::git+https://github.com/Hackplayers/evil-winrm.git#commit=$_commit"
+        'openssl-legacy.cnf'
+        'Gemfile.lock'
+        'vendored-bundle.sh'
+        "${_gems[@]/#/https://rubygems.org/downloads/}")
+noextract=("${_gems[@]}")
+sha256sums=('SKIP'
+            '94c503a9f9eea98b89ff7fac7434f326cf3c2cc25c51bba12e03f287ed474ec7'
+            'b4f3eaff01a039f998707fcb795a4c9f9ac17f15b649397f524ea65a35414484'
+            '7707170a8f2ac8778595957b21b18b4b9c10c5a27a3f58912cb1d952444aaefc'
+            "${_gem_sha256[@]}")
+
+_wrapper() {  # _wrapper <command> <ruby invocation> [env assignments]: runs from the caller's own directory
+  install -Dm755 /dev/stdin "$pkgdir/usr/bin/$1" <<EOF
+#!/bin/sh
+export BUNDLE_GEMFILE=/usr/share/$_tool/Gemfile $3
+exec bundle exec $2 "\$@"
+EOF
+}
+
+prepare() {
+  cd "$_tool"
+  [ "$(git rev-parse HEAD)" = "$_commit" ]   # the pinned commit, nothing else
+  cp "$srcdir/Gemfile.lock" .
+}
+
+build() {
+  cd "$_tool"
+  . "$srcdir/vendored-bundle.sh"
+  _vendored_bundle_install "$PWD"
+}
+
+check() {
+  cd "$_tool"
+  # run the real program, so a missing library fails the build, not the user
+  BUNDLE_GEMFILE="$PWD/Gemfile" bundle exec ruby evil-winrm.rb --version >/dev/null
+}
+
+package() {
+  cd "$_tool"
+  install -d "$pkgdir/usr/share/$_tool"
+  cp -a --no-preserve=ownership evil-winrm.rb evil-winrm.gemspec bin LICENSE Gemfile Gemfile.lock .bundle vendor \
+    "$pkgdir/usr/share/$_tool/"
+  # NTLM needs MD4, which OpenSSL 3 only offers from its legacy provider
+  install -Dm644 "$srcdir/openssl-legacy.cnf" "$pkgdir/usr/share/$_tool/openssl.cnf"
+  install -Dm644 -t "$pkgdir/usr/share/doc/$pkgname" README.md CHANGELOG.md
+  _wrapper evil-winrm "ruby /usr/share/$_tool/evil-winrm.rb" "OPENSSL_CONF=/usr/share/$_tool/openssl.cnf"
+  . "$srcdir/vendored-bundle.sh"
+  _vendored_bundle_tidy "$pkgdir/usr/share/$_tool"
+}

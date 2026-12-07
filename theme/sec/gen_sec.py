@@ -1285,7 +1285,7 @@ raw answer. Essential for verifying what subfinder/amass report.
 The `bind` package also gives you `host` and `nslookup`.
 Docs: man dig""")
 
-TOOLS["whatweb"] = dict(pkg="whatweb", title="WhatWeb — web technology fingerprinter", oneliner="Identifies a website's server, CMS, frameworks and plugins.", body="""\
+TOOLS["whatweb"] = dict(pkg="monodot-whatweb", title="WhatWeb — web technology fingerprinter", oneliner="Identifies a website's server, CMS, frameworks and plugins.", body="""\
 WhatWeb fingerprints what a website runs — server, CMS, JS libraries, analytics,
 versions — from a single request. Knowing the stack tells you which later tools to use
 (e.g. WordPress -> wpscan).
@@ -1643,7 +1643,7 @@ scan. Same online-attack cautions apply.
 credential testing. Keep timing gentle on RDP and lockout-prone services.
 Docs: ncrack --help · https://nmap.org/ncrack/""")
 
-TOOLS["cewl"] = dict(pkg="cewl", title="CeWL — custom wordlist generator", oneliner="Spiders a website to build a wordlist from its own words.", body="""\
+TOOLS["cewl"] = dict(pkg="monodot-cewl", title="CeWL — custom wordlist generator", oneliner="Spiders a website to build a wordlist from its own words.", body="""\
 CeWL crawls a target website and harvests the words on it into a wordlist. Passwords
 often echo the organisation's own vocabulary (products, people, slogans), so a
 site-derived list cracks far better than a generic one.
@@ -2650,7 +2650,7 @@ Open domain_users.html / domain_computers.html in a browser. Great for building
 user lists and spotting privileged groups. Needs a domain credential.
 Docs: https://github.com/dirkjanm/ldapdomaindump""")
 
-TOOLS["certipy"] = dict(pkg="certipy", title="certipy — AD Certificate Services abuse", oneliner="Finds and abuses misconfigured AD CS certificate templates.", body="""\
+TOOLS["certipy"] = dict(pkg="monodot-certipy", title="certipy — AD Certificate Services abuse", oneliner="Finds and abuses misconfigured AD CS certificate templates.", body="""\
 AD Certificate Services (ADCS) is a common path to Domain Admin. certipy finds
 vulnerable templates (the ESC1-ESC8 classes) and abuses them to get certificates
 that authenticate as other users.
@@ -2663,7 +2663,7 @@ that authenticate as other users.
 understand each step and stay in scope. Authorised domains only.
 Docs: https://github.com/ly4k/Certipy""")
 
-TOOLS["evil-winrm"] = dict(pkg="evil-winrm", title="evil-winrm — Windows Remote Management shell", oneliner="An interactive shell over WinRM once you have Windows credentials.", body="""\
+TOOLS["evil-winrm"] = dict(pkg="monodot-evil-winrm", title="evil-winrm — Windows Remote Management shell", oneliner="An interactive shell over WinRM once you have Windows credentials.", body="""\
 evil-winrm gives a full interactive shell over WinRM (port 5985/5986) using a
 password or an NT hash — the standard way to 'land' on a Windows box after you
 have creds.
