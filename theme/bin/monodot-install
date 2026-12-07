@@ -133,8 +133,15 @@ echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel && chmod 440 /etc/sudo
 passwd -l root >/dev/null
 pacman-key --init >/dev/null 2>&1 && pacman-key --populate archlinux blackarch >/dev/null 2>&1 || true
 mkinitcpio -P >/dev/null
-# one install; fall back to no NVRAM entry only if the firmware refuses the write
-bootctl --esp-path=/boot install >/dev/null 2>&1 || bootctl --esp-path=/boot --no-variables install >/dev/null
+# one install; fall back to no NVRAM entry only if the firmware refuses the write. The disk
+# still boots through the removable-media path (EFI/BOOT/BOOTX64.EFI), but say so: some
+# firmware only boots disks that have an entry, and the user then has to pick it once.
+if ! err=$(bootctl --esp-path=/boot install 2>&1 >/dev/null); then
+  bootctl --esp-path=/boot --no-variables install >/dev/null
+  printf '%s\n' "! the firmware refused a boot entry (${err##*$'\n'})." \
+    "  the disk boots via the standard fallback path; if it does not start, choose it once" \
+    "  in the firmware's boot menu (often F12, F11 or Esc at power-on)." >&2
+fi
 systemctl enable sddm NetworkManager monodot-dns-heal bluetooth systemd-timesyncd >/dev/null 2>&1
 CHROOT
 printf '%s:%s\n' "$USERNAME" "$PW1" | arch-chroot /mnt chpasswd
