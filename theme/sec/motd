@@ -4,7 +4,7 @@
   Cybersecurity tools are preloaded, with a plain-text guide for every topic
   and a how-to page for every tool. Two ways to read them:
 
-    • Desktop:  open the "Security Guides" folder (on your desktop / home) and
+    • Desktop:  open the "Security Guides" folder on your desktop and
                 double-click any .txt file — it opens in the Kate editor.
 
     • Terminal: the monodot-sec program browses the same content —

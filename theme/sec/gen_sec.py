@@ -150,8 +150,9 @@ THE SEVEN DOCUMENTS TO READ IN ORDER
 READING ON THE DESKTOP OR THE TERMINAL
 
   Every document is a plain .txt file. On the monodot desktop, open the
-  "Security Guides" folder (it is on your desktop and in your home folder) and
-  double-click any file — it opens in the Kate / KWrite editor.
+  "Security Guides" folder on your desktop (~/Desktop/Security Guides) and
+  double-click any file — it opens in the Kate / KWrite editor. The originals
+  stay in /usr/share/monodot-sec if you edit or delete the copy.
 
   From a terminal, the `monodot-sec` program browses the same content:
 
@@ -872,7 +873,7 @@ TOPICS = {
              "a path you control, is a ladder up."),
         ],
         workflow=[
-            "Run a local enumeration sweep (peass: linpeas/winpeas; linux-smart-enumeration).",
+            "Run a local enumeration sweep (peass: linpeas; linux-smart-enumeration).",
             "Watch what the system runs over time (pspy) to catch privileged cron/services.",
             "Check the kernel/OS against known escalations (linux-exploit-suggester, searchsploit).",
             "Pick the safest reliable path — prefer misconfig abuse over kernel exploits.",
@@ -1372,15 +1373,17 @@ On most listeners use rlwrap/stty for a usable shell. UDP: add -u.
 Docs: man nc""")
 
 # ============================ WEB ============================
-TOOLS["zaproxy"] = dict(pkg="zaproxy", title="OWASP ZAP — intercepting web proxy & scanner", oneliner="Sits between browser and app so you can read, edit and replay requests.", body="""\
+TOOLS["zaproxy"] = dict(pkg="zaproxy", run="zaproxy", title="OWASP ZAP — intercepting web proxy & scanner", oneliner="Sits between browser and app so you can read, edit and replay requests.", body="""\
 ZAP is an intercepting proxy and web scanner (an open-source Burp Suite). You route
 your browser through it to see every request/response, change them on the fly, replay
 them, and run active/passive scans.
 
   zaproxy                                        # launch the GUI
   # Then: set your browser proxy to 127.0.0.1:8080 and import ZAP's CA cert for HTTPS.
-  zap.sh -cmd -quickurl http://10.0.0.5 -quickout report.html   # headless quick scan
-  zap.sh -daemon -port 8090 -config api.key=KEY  # run as an API/automation daemon
+  # headless modes take arguments, which the 'zaproxy' launcher ignores, so call
+  # ZAP's own script (give the report an absolute path):
+  /usr/share/zaproxy/zap.sh -cmd -quickurl http://10.0.0.5 -quickout "$PWD/report.html"
+  /usr/share/zaproxy/zap.sh -daemon -port 8090 -config api.key=KEY   # API daemon
 
 Core workflow: browse the app through ZAP (it builds a site tree), turn on Intercept
 to pause and edit a request, use the Manual Request Editor to replay, then run an
@@ -1671,7 +1674,7 @@ Mask chars: @ lowercase, , uppercase, % digit, ^ symbol. Full brute lists explod
 size fast — prefer masks, or pipe directly into the cracker instead of writing to disk.
 Docs: man crunch""")
 
-TOOLS["seclists"] = dict(pkg="seclists", title="SecLists — the wordlist collection", oneliner="Not a tool: the standard library of wordlists every other tool uses.", body="""\
+TOOLS["seclists"] = dict(pkg="seclists", run="ls /usr/share/seclists", title="SecLists — the wordlist collection", oneliner="Not a tool: the standard library of wordlists every other tool uses.", body="""\
 SecLists is the collection of wordlists the other tools consume: usernames, passwords,
 web-content/directory names, subdomains, fuzzing payloads and more. Installing it is
 what makes gobuster/ffuf/hydra/hashcat useful out of the box.
@@ -1736,7 +1739,7 @@ wash finds WPS-enabled targets first. Many modern routers lock WPS after a few b
 PINs (reaver will report this) — the Pixie-Dust variant (-K) is faster when it applies.
 Docs: reaver -h · https://github.com/t6x/reaver-wps-fork-t6x""")
 
-TOOLS["hcxtools"] = dict(pkg="hcxtools", title="hcxtools / hcxdumptool — PMKID capture", oneliner="Grabs WPA PMKID hashes (often clientless) for hashcat.", body="""\
+TOOLS["hcxtools"] = dict(pkg="hcxtools", run="hcxpcapngtool", title="hcxtools / hcxdumptool — PMKID capture", oneliner="Grabs WPA PMKID hashes (often clientless) for hashcat.", body="""\
 The hcx tools capture WPA material — notably the PMKID, which many APs leak without any
 client connected — and convert it into a hashcat-ready hash. A modern, quieter
 alternative to deauth-and-capture.
@@ -1930,7 +1933,7 @@ firewalls that drop normal scans. High packet rates can cause load — keep -i/c
 Docs: man hping3""")
 
 # ============================ EXPLOITATION ============================
-TOOLS["metasploit"] = dict(pkg="metasploit", title="Metasploit Framework — exploitation platform", oneliner="Search, configure and launch exploits; manage payloads and sessions.", body="""\
+TOOLS["metasploit"] = dict(pkg="metasploit", run="msfconsole", title="Metasploit Framework — exploitation platform", oneliner="Search, configure and launch exploits; manage payloads and sessions.", body="""\
 Metasploit packages exploits, payloads and post-exploitation modules behind one
 console. You search for a module, set its options, run it, and manage the session you
 get back. Read what a module does before firing it — exploits can crash the target.
@@ -1971,18 +1974,19 @@ Always read and understand an exploit before running it — public PoCs can be w
 destructive, or backdoored. Update the DB with `searchsploit -u`.
 Docs: searchsploit -h · https://www.exploit-db.com/searchsploit""")
 
-TOOLS["impacket"] = dict(pkg="impacket", title="Impacket — Windows protocol toolkit", oneliner="Scripts for SMB/MSRPC/Kerberos: remote exec, hashes, AD attacks.", body="""\
+TOOLS["impacket"] = dict(pkg="impacket", run="secretsdump.py (each task is its own <name>.py)", title="Impacket — Windows protocol toolkit", oneliner="Scripts for SMB/MSRPC/Kerberos: remote exec, hashes, AD attacks.", body="""\
 Impacket is a collection of Python scripts implementing Windows network protocols. It
 powers much of Active Directory attacking: remote command execution, dumping secrets,
-and Kerberos attacks. Scripts are named <tool>.py (sometimes impacket-<tool>).
+and Kerberos attacks. On monodot each script is a command named <name>.py
+(Kali and some guides call the same scripts impacket-<name>).
 
-  impacket-psexec DOM/user:pass@10.0.0.5         # SYSTEM shell via SMB (psexec-style)
-  impacket-wmiexec DOM/user:pass@10.0.0.5        # quieter command exec over WMI
-  impacket-secretsdump DOM/user:pass@10.0.0.5    # dump SAM/LSA/NTDS hashes
-  impacket-GetNPUsers DOM/ -usersfile users.txt -no-pass   # AS-REP roasting
-  impacket-GetUserSPNs DOM/user:pass -request    # Kerberoasting (get crackable tickets)
-  impacket-smbserver share . -smb2support        # host a quick SMB share (file transfer)
-  impacket-ntlmrelayx -tf targets.txt -smb2support         # relay captured NTLM auth
+  psexec.py DOM/user:pass@10.0.0.5               # SYSTEM shell via SMB (psexec-style)
+  wmiexec.py DOM/user:pass@10.0.0.5              # quieter command exec over WMI
+  secretsdump.py DOM/user:pass@10.0.0.5          # dump SAM/LSA/NTDS hashes
+  GetNPUsers.py DOM/ -usersfile users.txt -no-pass         # AS-REP roasting
+  GetUserSPNs.py DOM/user:pass -request          # Kerberoasting (get crackable tickets)
+  smbserver.py share . -smb2support              # host a quick SMB share (file transfer)
+  ntlmrelayx.py -tf targets.txt -smb2support     # relay captured NTLM auth
 
 secretsdump output feeds hashcat; GetNPUsers/GetUserSPNs output are crackable Kerberos
 hashes (hashcat -m 18200 / -m 13100). Pass-the-hash: use -hashes LM:NT instead of a pass.
@@ -2006,7 +2010,7 @@ A '(Pwn3d!)' tag means that credential has admin on that host. Spraying one pass
 across many users is lockout-friendlier than brute-forcing one account.
 Docs: nxc smb -h · https://www.netexec.wiki/""")
 
-TOOLS["set"] = dict(pkg="set", title="SET — Social-Engineer Toolkit", oneliner="Builds phishing pages and payloads for authorised SE engagements.", body="""\
+TOOLS["set"] = dict(pkg="set", run="setoolkit", title="SET — Social-Engineer Toolkit", oneliner="Builds phishing pages and payloads for authorised SE engagements.", body="""\
 The Social-Engineer Toolkit automates social-engineering attack setups: cloning a login
 page to harvest credentials, generating payload-laden files, and mass-mailer setups. It
 is only lawful inside an engagement whose written scope explicitly permits social
@@ -2024,7 +2028,7 @@ of engagement.
 Docs: https://github.com/trustedsec/social-engineer-toolkit""")
 
 # ============================ REVERSING ============================
-TOOLS["ghidra"] = dict(pkg="ghidra", title="Ghidra — decompiler & reverse-engineering suite", oneliner="Disassembles and decompiles binaries into readable C-like code.", body="""\
+TOOLS["ghidra"] = dict(pkg="ghidra", run="ghidra", title="Ghidra — decompiler & reverse-engineering suite", oneliner="Disassembles and decompiles binaries into readable C-like code.", body="""\
 Ghidra (by the NSA, open source) disassembles a binary and decompiles it into readable
 pseudo-C, with cross-references, function graphs and renaming. It is the free heavyweight
 for understanding malware and CTF binaries. Analyse untrusted samples in an isolated VM.
@@ -2038,7 +2042,7 @@ for understanding malware and CTF binaries. Analyse untrusted samples in an isol
   #   - search -> 'For Strings' to find interesting text (passwords, URLs)
 
 Headless mode exists for scripting:
-  analyzeHeadless /proj PROJNAME -import ./bin -postScript Script.java
+  ghidra-analyzeHeadless /proj PROJNAME -import ./bin -postScript Script.java
 
 The decompiler pane is the payoff — read it alongside the disassembly. Rename as you go;
 good names turn spaghetti into logic. Pair with gdb to confirm behaviour dynamically.
@@ -2137,7 +2141,7 @@ encryption/compression; a jump to high entropy can mark where a payload hides. F
 Docs: binwalk --help · https://github.com/ReFirmLabs/binwalk""")
 
 # ============================ FORENSICS ============================
-TOOLS["sleuthkit"] = dict(pkg="sleuthkit", title="The Sleuth Kit — disk forensics", oneliner="Command-line tools to analyse disk images and recover files.", body="""\
+TOOLS["sleuthkit"] = dict(pkg="sleuthkit", run="mmls / fls / icat (a suite of small tools)", title="The Sleuth Kit — disk forensics", oneliner="Command-line tools to analyse disk images and recover files.", body="""\
 The Sleuth Kit (TSK) is a set of CLI tools for analysing disk images: list partitions,
 walk the filesystem, recover deleted files, and build a timeline. Work on an image, never
 the original disk. (Autopsy is its GUI.)
@@ -2155,7 +2159,7 @@ them by inode with 'icat'. Hash the image first and record it, to prove you did 
 evidence.
 Docs: man fls · https://sleuthkit.org/sleuthkit/docs.php""")
 
-TOOLS["volatility3"] = dict(pkg="volatility3", title="Volatility 3 — memory forensics", oneliner="Analyses a RAM capture: processes, network, injected code, secrets.", body="""\
+TOOLS["volatility3"] = dict(pkg="volatility3", run="vol", title="Volatility 3 — memory forensics", oneliner="Analyses a RAM capture: processes, network, injected code, secrets.", body="""\
 Volatility 3 analyses a memory dump to reveal what disk forensics cannot: running and
 hidden processes, network connections, loaded modules, injected code, command history and
 sometimes passwords/keys. Essential in incident response.
@@ -2337,7 +2341,7 @@ from it) — corroborate with rkhunter, a memory capture (volatility), and offli
 before concluding. Best run from known-good/read-only media on a suspect host.
 Docs: man chkrootkit""")
 
-TOOLS["clamav"] = dict(pkg="clamav", title="ClamAV — open-source antivirus", oneliner="Signature-based malware scanner for files and directories.", body="""\
+TOOLS["clamav"] = dict(pkg="clamav", run="clamscan", title="ClamAV — open-source antivirus", oneliner="Signature-based malware scanner for files and directories.", body="""\
 ClamAV is an open-source antivirus engine: update its signature database, then scan files
 or trees for known malware. Useful for triaging downloads, mail attachments, uploaded
 files on a server, and samples in a lab.
@@ -2357,19 +2361,19 @@ Docs: man clamscan · https://docs.clamav.net/""")
 
 
 # ============================ OSINT ============================
-TOOLS["theharvester"] = dict(pkg="theharvester", run="theHarvester", title="theHarvester — emails, names & subdomains", oneliner="Gathers emails, hostnames and subdomains from public sources.", body="""\
+TOOLS["theharvester"] = dict(pkg="theharvester", run="theharvester", title="theHarvester — emails, names & subdomains", oneliner="Gathers emails, hostnames and subdomains from public sources.", body="""\
 theHarvester queries many public sources (search engines, cert transparency,
 DNS) to collect an organisation's emails, names, subdomains and hostnames.
 
-  theHarvester -d example.com -b all          # all sources for a domain
-  theHarvester -d example.com -b crtsh,bing   # only named sources
-  theHarvester -d example.com -b all -f out   # save HTML/JSON/XML report
-  theHarvester -d example.com -l 500 -b bing  # limit results
+  theharvester -d example.com -b all          # all sources for a domain
+  theharvester -d example.com -b crtsh,bing   # only named sources
+  theharvester -d example.com -b all -f out   # save HTML/JSON/XML report
+  theharvester -d example.com -l 500 -b bing  # limit results
 
 Entirely passive OSINT: it queries third-party sources, not the target itself.
 Some sources need free API keys (set in the config). Use the harvest to build
 your scope and email list, then confirm live hosts in the recon topic.
-Docs: theHarvester -h · https://github.com/laramies/theHarvester""")
+Docs: theharvester -h · https://github.com/laramies/theHarvester""")
 
 TOOLS["recon-ng"] = dict(pkg="recon-ng", title="Recon-ng — web reconnaissance framework", oneliner="A modular, Metasploit-style framework for OSINT gathering.", body="""\
 Recon-ng runs OSINT the way Metasploit runs exploits: workspaces, modules, a
@@ -2388,14 +2392,14 @@ Export with the reporting modules. Passive by default; mind which modules touch
 the target directly.
 Docs: https://github.com/lanmaster53/recon-ng/wiki""")
 
-TOOLS["spiderfoot"] = dict(pkg="spiderfoot", title="SpiderFoot — automated OSINT engine", oneliner="Runs 200+ OSINT modules from one seed (domain, IP, email, name).", body="""\
+TOOLS["spiderfoot"] = dict(pkg="spiderfoot", run="spiderfoot", title="SpiderFoot — automated OSINT engine", oneliner="Runs 200+ OSINT modules from one seed (domain, IP, email, name).", body="""\
 SpiderFoot automates OSINT: give it a seed and it correlates data across
 hundreds of sources into a browsable graph of what it found.
 
-  sf -l 127.0.0.1:5001                        # start the web UI, then browse to it
+  spiderfoot -l 127.0.0.1:5001                # start the web UI, then browse to it
   # In the UI: New Scan -> target example.com -> pick a use case -> Run
-  sf -s example.com -t DOMAIN_NAME -m sfp_dnsresolve   # headless, one module
-  sf -s example.com -q                        # headless scan, quiet
+  spiderfoot -s example.com -t DOMAIN_NAME -m sfp_dnsresolve   # headless, one module
+  spiderfoot -s example.com -q                # headless scan, quiet
 
 Use-case presets range from passive-only to active. Keep it on passive for pure
 OSINT. Free API keys unlock more sources. Great for breadth; verify specifics by
@@ -2520,15 +2524,18 @@ Filter noise with --hc/--hh/--hw/--hl (hide by code/chars/words/lines). ffuf is
 a faster modern alternative; wfuzz is more flexible for odd request shapes.
 Docs: https://wfuzz.readthedocs.io/""")
 
-TOOLS["jwt-tool"] = dict(pkg="jwt-tool", run="jwt_tool", title="jwt_tool — test JSON Web Tokens", oneliner="Inspects, tampers with, signs and cracks JWTs.", body="""\
+TOOLS["jwt-tool"] = dict(pkg="jwt-tool", run="jwt-tool", title="jwt_tool — test JSON Web Tokens", oneliner="Inspects, tampers with, signs and cracks JWTs.", body="""\
 jwt_tool dissects JSON Web Tokens and tests the classic flaws: 'alg:none',
 weak HMAC secrets, key confusion and claim tampering.
 
-  jwt_tool <token>                            # decode and show the token
-  jwt_tool <token> -T                         # interactive tamper mode
-  jwt_tool <token> -X a                       # try the 'alg:none' bypass
-  jwt_tool <token> -C -d rockyou.txt          # crack a weak HMAC secret
-  jwt_tool <token> -S hs256 -p "secret"       # re-sign with a known key
+  jwt-tool <token>                            # decode and show the token
+  jwt-tool <token> -T                         # interactive tamper mode
+  jwt-tool <token> -X a                       # try the 'alg:none' bypass
+  jwt-tool <token> -C -d "$PWD/words.txt"     # crack a weak HMAC secret
+  jwt-tool <token> -S hs256 -p "secret"       # re-sign with a known key
+
+The jwt-tool command runs from /usr/share/jwt-tool, so give files as absolute
+paths ("$PWD/words.txt", not words.txt).
 
 Use it to prove a server trusts a token it should reject. Confirm the forged
 token is actually accepted by the app. Authorised targets only.
@@ -2561,15 +2568,15 @@ Weak TLS and expired/mismatched certs are legitimate findings. testssl.sh gives
 a deeper, benchmarked report; sslscan is the quick look.
 Docs: man sslscan""")
 
-TOOLS["testssl.sh"] = dict(pkg="testssl.sh", run="testssl.sh", title="testssl.sh — thorough TLS/SSL audit", oneliner="Deep, benchmarked testing of a TLS endpoint and its vulnerabilities.", body="""\
+TOOLS["testssl.sh"] = dict(pkg="testssl.sh", run="testssl", title="testssl.sh — thorough TLS/SSL audit", oneliner="Deep, benchmarked testing of a TLS endpoint and its vulnerabilities.", body="""\
 testssl.sh is a single script that exhaustively tests a TLS service: protocols,
 ciphers, key exchange, certificate, and named vulnerabilities (Heartbleed,
 ROBOT, etc.) with a clear pass/fail.
 
-  testssl.sh site:443                         # full audit
-  testssl.sh --fast site:443                  # quicker, fewer probes
-  testssl.sh -U site:443                       # test all known vulnerabilities
-  testssl.sh --jsonfile out.json site:443     # machine-readable report
+  testssl site:443                            # full audit
+  testssl --fast site:443                     # quicker, fewer probes
+  testssl -U site:443                         # test all known vulnerabilities
+  testssl --jsonfile out.json site:443        # machine-readable report
 
 The most complete TLS check you can run from the command line, and map its
 findings straight into a report. Authorised targets only.
@@ -2696,59 +2703,65 @@ side legally for surveying. Use it to map your own estate and spot rogue APs.
 Docs: https://www.kismetwireless.net/docs/""")
 
 # ============================ PRIVILEGE ESCALATION ============================
-TOOLS["peass"] = dict(pkg="peass", run="linpeas.sh", title="PEASS-ng (linpeas/winpeas) — privesc enumerator", oneliner="The standard scripts that find local privilege-escalation paths.", body="""\
+TOOLS["peass"] = dict(pkg="peass", run="linpeas", title="PEASS-ng (linpeas/winpeas) — privesc enumerator", oneliner="The standard scripts that find local privilege-escalation paths.", body="""\
 PEASS-ng is linpeas.sh (Linux) and winPEAS (Windows): run-and-read scripts that
 enumerate everything relevant to privilege escalation and highlight likely paths
-in colour. On monodot they install under /usr/share/peass/.
+in colour. monodot packages linPEAS only: the command 'linpeas', the script
+/usr/share/peass/linPEAS/linpeas.sh, and static builds beside it.
 
-  # Linux target:
-  /usr/share/peass/linpeas/linpeas.sh | tee linpeas.txt
-  bash /usr/share/peass/linpeas/linpeas.sh -a        # all checks, thorough
-  # Windows target (copy the right .exe/.bat over and run there):
-  ls /usr/share/peass/winpeas/
+  linpeas | tee linpeas.txt                    # check this machine
+  linpeas -a                                   # all checks, thorough
+  # on a target: copy /usr/share/peass/linPEAS/linpeas.sh over and run it there
+  # Windows: winPEAS is not packaged; take it from the PEASS-ng release page
 
 Read the output: red/yellow highlights are candidate paths (SUID, sudo, creds,
 cron, kernel). Pick the safest one. Run it on hosts you are authorised to test.
 Docs: https://github.com/peass-ng/PEASS-ng""")
 
-TOOLS["linux-smart-enumeration"] = dict(pkg="linux-smart-enumeration", run="lse.sh", title="lse.sh — Linux Smart Enumeration", oneliner="Leveled Linux privesc enumeration, quieter and more selective than linpeas.", body="""\
+TOOLS["linux-smart-enumeration"] = dict(pkg="linux-smart-enumeration", run="linux-smart-enumeration", title="lse.sh — Linux Smart Enumeration", oneliner="Leveled Linux privesc enumeration, quieter and more selective than linpeas.", body="""\
 Linux Smart Enumeration (lse.sh) covers the same ground as linpeas but with
 'levels' so you can start terse and only dig deeper where it matters.
 
-  /usr/share/lse/lse.sh                        # level 0: key findings only
-  /usr/share/lse/lse.sh -l 1                    # level 1: more detail
-  /usr/share/lse/lse.sh -l 2                    # level 2: everything
-  /usr/share/lse/lse.sh -i                      # non-interactive (for pipes)
+  linux-smart-enumeration                      # level 0: key findings only
+  linux-smart-enumeration -l 1                 # level 1: more detail
+  linux-smart-enumeration -l 2                 # level 2: everything
+  linux-smart-enumeration -i                   # non-interactive (for pipes)
+  # on a target: copy /usr/share/linux-smart-enumeration/lse.sh over and run it
 
 Start at level 0, confirm the interesting leads, then raise the level around
 them. A good second opinion alongside linpeas. Authorised hosts only.
 Docs: https://github.com/diego-treitos/linux-smart-enumeration""")
 
-TOOLS["pspy"] = dict(pkg="pspy", title="pspy — watch processes without root", oneliner="Shows commands and cron jobs other users run, unprivileged.", body="""\
+TOOLS["pspy"] = dict(pkg="pspy", run="pspy", title="pspy — watch processes without root", oneliner="Shows commands and cron jobs other users run, unprivileged.", body="""\
 pspy snoops on process creation and scheduled tasks without needing root — the
 fastest way to catch a privileged cron job or service that runs a file or path
 you can write to.
 
-  /usr/share/pspy/pspy64                       # watch live (most common)
-  /usr/share/pspy/pspy64 -pf -i 1000           # show cmdline+files, 1s interval
-  /usr/share/pspy/pspy32                        # 32-bit target
+  pspy                                         # watch live (most common)
+  pspy -pf -i 1000                             # show cmdline+files, 1s interval
+  # on a 64-bit target: copy /usr/bin/pspy over; 32-bit builds are on its
+  # GitHub release page
 
 Leave it running and watch for root running something on a timer. If that
 something is writable by you, it is your path up. Authorised hosts only.
 Docs: https://github.com/DominicBreuker/pspy""")
 
-TOOLS["linux-exploit-suggester"] = dict(pkg="linux-exploit-suggester", run="linux-exploit-suggester.sh", title="linux-exploit-suggester — kernel exploit matcher", oneliner="Matches a Linux host's kernel/OS to known privilege-escalation exploits.", body="""\
-linux-exploit-suggester reads the kernel and distro version and lists public
-privilege-escalation exploits that may apply, with rough confidence.
+TOOLS["linux-exploit-suggester"] = dict(pkg="linux-exploit-suggester", run="linux-exploit-suggester", title="linux-exploit-suggester — kernel exploit matcher", oneliner="Matches a Linux host's kernel/OS to known privilege-escalation exploits.", body="""\
+linux-exploit-suggester matches a kernel version against a list of public
+privilege-escalation exploits. The packaged version is the original 2014 Perl
+script: its list stops at the 2.6/3.x kernels, which makes it useful on old
+CTF and lab boxes and silent on anything modern.
 
-  linux-exploit-suggester.sh                   # assess the current host
-  linux-exploit-suggester.sh -k 5.4.0          # assess a stated kernel version
-  linux-exploit-suggester.sh --cvelist-file cves.txt
+  linux-exploit-suggester                      # assess the current host
+  linux-exploit-suggester -k 2.6.32            # assess a stated kernel version
+  linux-exploit-suggester -k 3.2               # partial version: list everything
+  # modern kernels: the newer les.sh (The-Z-Labs) is not packaged; fetch it
+  # on your own machine from its GitHub page if you need it
 
 Treat kernel exploits as a last resort — they crash boxes. Prefer the
 misconfiguration paths that linpeas/lse find. Verify any suggested exploit in a
 revertible VM before a real host. Authorised hosts only.
-Docs: https://github.com/The-Z-Labs/linux-exploit-suggester""")
+Docs: https://github.com/PenturaLabs/Linux_Exploit_Suggester""")
 
 # ============================ REVERSING (additions) ============================
 TOOLS["pwndbg"] = dict(pkg="pwndbg", run="gdb", title="pwndbg — GDB plugin for exploitation", oneliner="Turns GDB into a usable exploit-development and reversing environment.", body="""\
@@ -2842,15 +2855,15 @@ Also ships CLI helpers: `pwn cyclic 200`, `pwn checksec ./vuln`, `pwn disasm`.
 Develop locally, then point `remote()` at the challenge. CTF/lab targets only.
 Docs: https://docs.pwntools.com/""")
 
-TOOLS["rsactftool"] = dict(pkg="rsactftool", run="RsaCtfTool", title="RsaCtfTool — attack weak RSA", oneliner="Recovers RSA private keys from weak or misused public keys.", body="""\
+TOOLS["rsactftool"] = dict(pkg="rsactftool", run="rsactftool", title="RsaCtfTool — attack weak RSA", oneliner="Recovers RSA private keys from weak or misused public keys.", body="""\
 RsaCtfTool automates the textbook RSA attacks that appear in CTFs and, sometimes,
 in badly configured real systems: tiny exponents, shared factors, close primes,
 and known-vulnerable moduli.
 
-  RsaCtfTool --publickey key.pub --private            # try everything, print key
-  RsaCtfTool --publickey key.pub --uncipherfile ct.bin  # decrypt a file
-  RsaCtfTool -n <modulus> -e <exp> --uncipher <ciphertext>
-  RsaCtfTool --publickey key.pub --attack factordb,wiener,small_q
+  rsactftool --publickey key.pub --private            # try everything, print key
+  rsactftool --publickey key.pub --uncipherfile ct.bin  # decrypt a file
+  rsactftool -n <modulus> -e <exp> --uncipher <ciphertext>
+  rsactftool --publickey key.pub --attack factordb,wiener,small_q
 
 It queries factordb and runs many attacks automatically. A great teacher of why
 RSA fails when keys are generated carelessly. CTF/own-key use only.
@@ -2949,7 +2962,7 @@ Always work on a copy of the evidence, never the original (see the forensics
 guide). TestDisk for partition/filesystem repair, PhotoRec for raw carving.
 Docs: https://www.cgsecurity.org/wiki/TestDisk""")
 
-TOOLS["bulk-extractor"] = dict(pkg="bulk-extractor", title="bulk_extractor — pull features from images", oneliner="Scans a disk/memory image for emails, URLs, cards, and more.", body="""\
+TOOLS["bulk-extractor"] = dict(pkg="bulk-extractor", run="bulk_extractor", title="bulk_extractor — pull features from images", oneliner="Scans a disk/memory image for emails, URLs, cards, and more.", body="""\
 bulk_extractor rips through a disk or memory image and extracts features — email
 addresses, URLs, credit-card numbers, domains — without parsing the filesystem,
 so it finds data in deleted and unallocated space too.
@@ -2990,7 +3003,7 @@ Keep the baseline database somewhere the attacker cannot edit (offline/read-only
 or they will just update it too. Schedule --check and alert on surprises.
 Docs: man aide""")
 
-TOOLS["fail2ban"] = dict(pkg="fail2ban", title="fail2ban — ban brute-forcers", oneliner="Watches logs and firewalls out IPs that fail auth repeatedly.", body="""\
+TOOLS["fail2ban"] = dict(pkg="fail2ban", run="fail2ban-client", title="fail2ban — ban brute-forcers", oneliner="Watches logs and firewalls out IPs that fail auth repeatedly.", body="""\
 fail2ban reads service logs and bans IP addresses that trip a rule — the standard
 defence against online password guessing against SSH, web logins and more.
 
@@ -3278,6 +3291,7 @@ def render(out):
                           "oneliner": topic_oneliner(TOPICS[slug]),
                           "tools": TOPICS[slug]["tools"]} for slug in order},
         "tools": {n: {"title": TOOLS[n]["title"], "pkg": TOOLS[n]["pkg"],
+                      "run": TOOLS[n].get("run", n),
                       "oneliner": TOOLS[n]["oneliner"], "topics": tool_topics(n)}
                   for n in sorted(TOOLS)},
         "docs": {slug: {"title": DOCS[slug][1], "file": DOCS[slug][0]} for slug in DOCS},

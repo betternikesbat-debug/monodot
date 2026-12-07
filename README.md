@@ -151,7 +151,7 @@ explain each area — the mental model, the workflow, how defenders stop it, the
 pitfalls — and list its tools, but never how to run them; each tool's **instructions**
 live in its own file (`/usr/share/monodot-sec/tools/<tool>.txt`), surfaced by
 `monodot-sec tool <name>`. Everything is plain text, also copied to the **Security Guides**
-folder on the desktop. All of it is generated from one source, `theme/sec/gen_sec.py`,
+folder on the desktop (`~/Desktop/Security Guides`). All of it is generated from one source, `theme/sec/gen_sec.py`,
 and the build fails if any documented tool is missing from the ISO.
 
 The 15 topics: **osint** (theHarvester, spiderfoot, recon-ng), **recon** (nmap, rustscan,
@@ -176,7 +176,7 @@ OWASP Juice Shop, and the DVWA / Metasploitable VMs.
   The desktop works, but games run slowly. NVIDIA's legacy 580 driver, which would be faster, is not in Arch's official repos.
 - Steam itself downloads about 300 MB on first launch, so it needs a network connection.
 - The live ISO is large (~7.5 GB): Heroic's Flatpak runtimes plus ~9 GB of security tools
-  (seclists wordlists, Ghidra, Metasploit and the maltego/jadx JVM tooling are the biggest).
+  (seclists wordlists, Ghidra, Metasploit and the JVM tools such as ZAP and jadx are the biggest).
   It is a gaming **and** security distro; that is the cost.
 - **DNS:** NetworkManager owns `/etc/resolv.conf` and writes the servers it is given; monodot
   does not run systemd-resolved. A one-shot `monodot-dns-heal` service restores the file

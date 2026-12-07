@@ -1,15 +1,37 @@
 #!/bin/sh
 # monodot-dns-heal: runs before NetworkManager. Makes sure /etc/resolv.conf is a file
-# NetworkManager can write. systemd's tmpfiles rule creates /etc/resolv.conf as a link
-# to systemd-resolved's stub when the file is missing; monodot does not run
-# systemd-resolved, so that link points at nothing and every DNS lookup fails.
+# NetworkManager can write (it runs with rc-manager=file).
+#
+# The failure it repairs: when /etc/resolv.conf is missing at boot, systemd's tmpfiles
+# rule creates it as a link to systemd-resolved's stub (/run/systemd/resolve/...).
+# monodot does not run systemd-resolved, so that link points at nothing and every DNS
+# lookup fails. Only that case and a missing file are touched; any other link (to
+# NetworkManager's own file, openresolv, a VPN tool) is a deliberate choice and is
+# left alone, even though its target in /run does not exist yet this early in boot.
+#
+#   usage: monodot-dns-heal [--reload]   (--reload: tell a running NetworkManager to
+#                                         rewrite the file, used by package upgrades)
 f=/etc/resolv.conf
-[ -e "$f" ] && exit 0                                    # a file, or a link that resolves
-systemctl -q is-enabled systemd-resolved.service 2>/dev/null && exit 0   # resolved provides it
-rm -f "$f"
-if [ -f /usr/share/factory/etc/resolv.conf ]; then
-  install -m644 /usr/share/factory/etc/resolv.conf "$f"
-else
-  printf '# Resolver configuration file.\n# See resolv.conf(5) for details.\n' > "$f"; chmod 644 "$f"
+
+if [ -L "$f" ]; then
+  case "$(readlink "$f")" in
+    */run/systemd/resolve/*) ;;                           # resolved's stub: ours to judge
+    *) exit 0 ;;                                          # someone's deliberate link
+  esac
+  [ -e "$f" ] && exit 0                                   # resolved is running: fine
+elif [ -e "$f" ]; then
+  exit 0                                                  # a real file: nothing to do
 fi
-echo "monodot-dns-heal: /etc/resolv.conf was missing or a dangling link; restored it for NetworkManager"
+systemctl -q is-enabled systemd-resolved.service 2>/dev/null && exit 0   # resolved will provide it
+
+rm -f "$f"
+if ! install -m644 /usr/share/factory/etc/resolv.conf "$f" 2>/dev/null; then
+  printf '# Resolver configuration file.\n# See resolv.conf(5) for details.\n' > "$f"
+  chmod 644 "$f"
+fi
+echo "monodot-dns-heal: /etc/resolv.conf was missing or a dead link to systemd-resolved; restored it for NetworkManager"
+
+if [ "${1:-}" = --reload ] && systemctl -q is-active NetworkManager.service 2>/dev/null; then
+  nmcli general reload >/dev/null 2>&1 || true          # same as SIGHUP: re-read conf, rewrite resolv.conf
+fi
+exit 0

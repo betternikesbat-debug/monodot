@@ -171,7 +171,9 @@ for d in /usr/share/whatweb /usr/share/cewl; do
     || echo "monodot: WARNING: bundle install failed in $d"
 done
 if grep -q '^# monodot-build-temp' /etc/resolv.conf 2>/dev/null; then
-  install -m644 /usr/share/factory/etc/resolv.conf /etc/resolv.conf   # stock file, owned by 'filesystem'
+  rm -f /etc/resolv.conf
+  install -m644 /usr/share/factory/etc/resolv.conf /etc/resolv.conf 2>/dev/null \
+    || { printf '# Resolver configuration file.\n# See resolv.conf(5) for details.\n' > /etc/resolv.conf; chmod 644 /etc/resolv.conf; }
 fi
 rm -f /usr/local/bin/monodot-build-ruby-bundles
 exit 0

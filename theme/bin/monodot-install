@@ -125,12 +125,13 @@ bootctl --esp-path=/boot install >/dev/null 2>&1 || bootctl --esp-path=/boot --n
 systemctl enable sddm NetworkManager monodot-dns-heal bluetooth systemd-timesyncd >/dev/null 2>&1
 CHROOT
 printf '%s:%s\n' "$USERNAME" "$PW1" | arch-chroot /mnt chpasswd
-# DNS: the installed system needs a plain /etc/resolv.conf that NetworkManager fills in at boot,
-# never a missing file or a link to systemd-resolved (which monodot does not run).
-if [[ -L /mnt/etc/resolv.conf || ! -f /mnt/etc/resolv.conf ]]; then
-  rm -f /mnt/etc/resolv.conf
-  install -m644 /mnt/usr/share/factory/etc/resolv.conf /mnt/etc/resolv.conf
-fi
+# DNS: the installed system starts from a plain, empty /etc/resolv.conf that NetworkManager
+# fills in at boot: never a missing file, a link to systemd-resolved (which monodot does not
+# run), or the live session's servers. The fallback keeps the install going (and bootable)
+# even if the stock copy ever disappears from the filesystem package.
+rm -f /mnt/etc/resolv.conf
+install -m644 /mnt/usr/share/factory/etc/resolv.conf /mnt/etc/resolv.conf 2>/dev/null \
+  || { printf '# Resolver configuration file.\n# See resolv.conf(5) for details.\n' > /mnt/etc/resolv.conf; chmod 644 /mnt/etc/resolv.conf; }
 
 mkdir -p /mnt/boot/loader/entries
 # GPU driver: keep whichever one the live session was booted with

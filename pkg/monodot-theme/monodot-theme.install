@@ -2,5 +2,9 @@ post_install() {
   if [ -f /etc/plymouth/plymouthd.conf ] && ! grep -q '^Theme=monodot' /etc/plymouth/plymouthd.conf; then
     plymouth-set-default-theme monodot 2>/dev/null || true
   fi
+  # repair a missing /etc/resolv.conf or a dead link to systemd-resolved now, not at next boot
+  /usr/lib/monodot/monodot-dns-heal --reload || true
 }
-post_upgrade() { :; }
+post_upgrade() {
+  /usr/lib/monodot/monodot-dns-heal --reload || true
+}
