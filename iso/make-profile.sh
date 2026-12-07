@@ -28,6 +28,7 @@ file_permissions=(
   ["/etc/sudoers.d/10-live"]="0:0:440"
   ["/usr/local/bin/monodot-live-setup"]="0:0:755"
   ["/usr/local/bin/monodot-build-ruby-bundles"]="0:0:755"
+  ["/root"]="0:0:750"
 )
 EOF
 
@@ -151,34 +152,25 @@ Depends = sed
 Exec = /bin/sh -c "sed -i 's/^#\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen && locale-gen"
 EOF
 
-# Ruby tools from BlackArch (whatweb, cewl) run `bundle install` when installed. In the build
-# chroot that needs DNS (temporary resolver below) and a compiler (gcc/make in packages.x86_64).
-# Their own install step runs too early, so this hook re-runs the bundles after every package is
-# in place, then puts back the stock /etc/resolv.conf from the filesystem package. The image MUST
-# ship that plain file: NetworkManager writes the real servers into it at boot. If it is missing,
-# systemd's tmpfiles rule replaces it with a link to systemd-resolved (not used here) and DNS dies.
-# iso/check-image.sh fails the build if this ever regresses.
-printf '# monodot-build-temp: deleted after package installation\nnameserver 1.1.1.1\nnameserver 9.9.9.9\n' > "$A/etc/resolv.conf"
-cat > "$A/usr/local/bin/monodot-build-ruby-bundles" <<'EOF'
-#!/bin/sh
-# remove from airootfs! (build-time only)
-for d in /usr/share/whatweb /usr/share/cewl; do
-  [ -f "$d/Gemfile" ] || continue
-  echo "monodot: bundling $(basename "$d")"
-  (cd "$d" && bundle config set --local path vendor/bundle \
-           && bundle config build.nokogiri --use-system-libraries \
-           && bundle install --quiet && chmod 644 Gemfile.lock) \
-    || echo "monodot: WARNING: bundle install failed in $d"
+# Ruby tools from BlackArch (whatweb, cewl) need gems that are not Arch packages. Their own
+# scriptlets run an unpinned `bundle install` as root; the image has NO /etc/resolv.conf while
+# packages install, so those fail harmlessly and fetch nothing. Once everything is installed,
+# the hook below runs iso/ruby-gems/build-ruby-bundles.sh: it alone gets a temporary resolver,
+# installs the gems frozen from monodot's checksummed lockfiles (iso/ruby-gems/<tool>/), and
+# leaves the stock, empty /etc/resolv.conf that NetworkManager fills in at boot.
+# iso/check-image.sh fails the build if any of that regresses. See iso/ruby-gems/README.md.
+install -m755 /src/iso/ruby-gems/build-ruby-bundles.sh "$A/usr/local/bin/monodot-build-ruby-bundles"
+# Second lock, for builds behind an HTTP(S) proxy: pacman hands its environment (proxy, HOME=/root)
+# to scriptlets, and a proxy needs no local DNS. This Bundler setting points rubygems.org at a
+# dead address, so the packages' own `bundle install` cannot fetch anything either way. The
+# hook deletes it before the pinned install, and check-image.sh fails if it ships.
+install -d -m750 "$A/root" "$A/root/.bundle"
+printf -- '---\nBUNDLE_MIRROR__HTTPS://RUBYGEMS__ORG/: "http://127.0.0.1:9/blocked-until-the-pinned-install"\n' \
+  > "$A/root/.bundle/config"
+for t in whatweb cewl; do
+  install -Dm644 /src/iso/ruby-gems/$t/Gemfile /src/iso/ruby-gems/$t/Gemfile.lock \
+    -t "$A/usr/local/share/monodot-build-gems/$t"
 done
-if grep -q '^# monodot-build-temp' /etc/resolv.conf 2>/dev/null; then
-  rm -f /etc/resolv.conf
-  install -m644 /usr/share/factory/etc/resolv.conf /etc/resolv.conf 2>/dev/null \
-    || { printf '# Resolver configuration file.\n# See resolv.conf(5) for details.\n' > /etc/resolv.conf; chmod 644 /etc/resolv.conf; }
-fi
-rm -f /usr/local/bin/monodot-build-ruby-bundles
-exit 0
-EOF
-chmod 755 "$A/usr/local/bin/monodot-build-ruby-bundles"
 cat > "$A/etc/pacman.d/hooks/90-monodot-ruby-bundles.hook" <<'EOF'
 # remove from airootfs!
 [Trigger]

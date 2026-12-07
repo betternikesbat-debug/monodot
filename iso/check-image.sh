@@ -20,7 +20,9 @@ elif [[ -f $SRC ]]; then
     || { echo "check-image: cannot read $SRC" >&2; exit 2; }
   A=$T/root
   unsquashfs -q -f -d "$A" "$SRC" etc usr/lib/NetworkManager usr/share/monodot-sec/index.json \
-    usr/share/monodot-sec/packages.txt var/lib/pacman/local >/dev/null \
+    usr/share/monodot-sec/packages.txt var/lib/pacman/local root \
+    usr/share/whatweb/Gemfile.lock usr/share/whatweb/.bundle \
+    usr/share/cewl/Gemfile.lock usr/share/cewl/.bundle >/dev/null \
     || { echo "check-image: cannot extract from $SRC" >&2; exit 2; }
 else
   echo "check-image: $SRC not found" >&2; exit 2
@@ -47,10 +49,16 @@ chk "NetworkManager is enabled"                          has etc/systemd/system/
 # build-only helpers must be gone
 chk "build-time ruby helper removed"                     bash -c "! grep -qxF usr/local/bin/monodot-build-ruby-bundles '$L'"
 chk "build-time pacman hooks removed"                    bash -c "! grep -q '^etc/pacman.d/hooks/.*monodot-ruby' '$L'"
-# Ruby security tools have their gems
+# Ruby security tools: gems installed frozen from monodot's pinned, checksummed lockfiles
+PINS=$(dirname "$(readlink -f "$0")")/ruby-gems
 for t in whatweb cewl; do
   chk "$t has its Ruby gems bundled"                     has "usr/share/$t/vendor/bundle"
+  chk "$t's Gemfile.lock is monodot's pinned one"        cmp -s "$A/usr/share/$t/Gemfile.lock" "$PINS/$t/Gemfile.lock"
+  chk "$t's Bundler config is frozen"                    grep -q '^BUNDLE_FROZEN: "true"' "$A/usr/share/$t/.bundle/config"
 done
+chk "build-time gem pins removed"                        bash -c "! grep -q '^usr/local/share/monodot-build-gems' '$L'"
+chk "no Bundler config or cache left in /root"           bash -c "! grep -qE '^root/\.(bundle|gem)(/|$)' '$L'"
+chk "/root is private (750)"                             test "$(stat -c %a "$A/root" 2>/dev/null)" = 750
 # security guides (plain text) and per-tool pages
 S=$A/usr/share/monodot-sec
 chk "monodot-sec index present"                          test -s "$S/index.json"

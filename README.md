@@ -184,6 +184,10 @@ OWASP Juice Shop, and the DVWA / Metasploitable VMs.
   on both the live and installed systems.
 - Security tools come partly from the BlackArch repo, which is rolling and occasionally ships
   a broken package; if a system update fails on one, it is usually transient.
+- **Ruby gems for whatweb and cewl** are pinned: the ISO build installs them only from
+  monodot's checksummed lockfiles (`iso/ruby-gems/`), and the build fails on any mismatch.
+  That covers the ISO and fresh installs. A later `pacman -Syu` that upgrades whatweb or cewl
+  runs BlackArch's own install script, which fetches gems unpinned from rubygems.org as root.
 
 ## Licences
 
