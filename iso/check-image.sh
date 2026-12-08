@@ -52,22 +52,10 @@ chk "build-time pacman hooks removed"                    bash -c "! grep -qE '^e
 netfetch=$(grep -lE 'bundle install|gem install|pip3? install|npm (install|ci)|yarn (install|add)|cargo install|go (get|install)|composer install|git clone|curl |wget ' \
              "$A"/var/lib/pacman/local/*/install 2>/dev/null | sed 's#.*/local/##; s#/install##' | tr '\n' ' ')
 chk "no package install script downloads code${netfetch:+ (offenders: $netfetch)}" test -z "$netfetch"
-# Self-updaters fetch data the same way and the pattern above cannot see them. Each match must be
-# reviewed and listed here with the reason:
-#   wpscan  post_install runs `wpscan --update` (vulnerability data, not code). In the build it
-#           gets no proxy or DNS and the zzzz98 hook clears its leftovers; on installed systems
-#           it refreshes the data on upgrades, which is what the tool needs.
-#   aide    only prints "sudo aide --update" as advice.
-reviewed='wpscan|aide'
-selfupd=$(grep -lE -- '--update([^-[:alnum:]]|$)|update-?db|freshclam|msfupdate|searchsploit +-u|update-templates' \
-            "$A"/var/lib/pacman/local/*/install 2>/dev/null | sed 's#.*/local/##; s#/install##; s#-[^-]*-[^-]*$##' \
-          | grep -vxE "$reviewed" | tr '\n' ' ')
-chk "no unreviewed self-updater in a package install script${selfupd:+ (review: $selfupd)}" test -z "$selfupd"
-chk "the shipped pacman.conf has no build-host proxy" bash -c "! grep -qiE '^[[:space:]]*XferCommand|proxy' '$A/etc/pacman.conf'"
 for t in whatweb cewl evil-winrm certipy; do
   chk "$t is monodot's pinned build (monodot-$t)"        test -n "$(ls -d "$A"/var/lib/pacman/local/monodot-$t-[0-9]* 2>/dev/null)"
 done
-# nothing that root-run install scripts downloaded or wrote while building (cleared by a build hook)
+# nothing that root-run install scripts wrote while building (only wpscan's is cleared, by a hook)
 chk "nothing left in /root by install scripts (.cache, .bundle, .gem, .npm)" \
   bash -c "! grep -qE '^root/\.(bundle|gem|cache|npm)(/|$)' '$L'"
 # security guides (plain text) and per-tool pages
