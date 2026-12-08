@@ -134,6 +134,17 @@ EOF
 sed -n '1,6p' "$P/pacman.conf" > "$A/etc/pacman.conf"
 printf '\n[core]\nInclude = /etc/pacman.d/mirrorlist\n[extra]\nInclude = /etc/pacman.d/mirrorlist\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$A/etc/pacman.conf"
 printf '\n[blackarch]\nSigLevel = Required DatabaseOptional\nServer = https://mirror.cyberbits.eu/blackarch/$repo/os/$arch\n' >> "$A/etc/pacman.conf"
+# Behind a proxy, only pacman's own downloads use it (XferCommand; this makes them serial).
+# It is never put in mkarchiso's environment, which every package install script inherits.
+# Added only now, after the target pacman.conf above was copied from this file, so the build
+# host's proxy never ships (check-image.sh checks that too).
+if [[ -n ${MONODOT_PROXY:-} ]]; then
+  [[ $MONODOT_PROXY == *://* ]] || MONODOT_PROXY="http://$MONODOT_PROXY"   # curl's default too
+  # one word, nothing the sed text, pacman's word split or its '#' comments could misread
+  [[ $MONODOT_PROXY =~ ^(https?|socks4a?|socks5h?)://[^[:space:]\\\"\'\`\$\;\&\|#]+$ ]] \
+    || { echo "make-profile: proxy URL not understood" >&2; exit 1; }
+  sed -i "/^\[options\]/a XferCommand = /usr/bin/curl --proxy $MONODOT_PROXY -fL -C - --retry 3 -o %o %u" "$P/pacman.conf"
+fi
 cp "$R/airootfs/etc/pacman.d/hooks/zzzz99-remove-custom-hooks-from-airootfs.hook" "$A/etc/pacman.d/hooks/"
 cat > "$A/etc/pacman.d/hooks/40-locale-gen.hook" <<'EOF'
 # remove from airootfs!
@@ -149,12 +160,31 @@ Depends = glibc
 Depends = sed
 Exec = /bin/sh -c "sed -i 's/^#\(en_US.UTF-8 UTF-8\)/\1/' /etc/locale.gen && locale-gen"
 EOF
+# Install scripts run as root during the build and can leave files in /root/.cache, which would
+# ship on every installed system (wpscan's tries `wpscan --update`: offline it still leaves a
+# cookie jar and an empty database). Users keep their own cache in their home.
+cat > "$A/etc/pacman.d/hooks/zzzz98-monodot-root-cache.hook" <<'EOF'
+# remove from airootfs!
+[Trigger]
+Operation = Install
+Type = Package
+Target = *
 
-# DNS during the build: none. /etc/resolv.conf is the stock, empty file from the start, so no
-# package install script can reach the network. (whatweb, cewl, evil-winrm and certipy used to
-# fetch gems/pip packages from theirs; monodot now builds them itself with every dependency
-# pinned and checksummed, see pkg/README.md, and check-image.sh fails the build if any installed
-# package's install script fetches from the network.) NetworkManager writes the real servers
+[Action]
+Description = Removing what install scripts left in /root/.cache...
+When = PostTransaction
+Exec = /usr/bin/rm -rf /root/.cache
+EOF
+
+# Network for install scripts during the build: no DNS and no proxy. /etc/resolv.conf is the
+# stock, empty file from the start and build-iso.sh passes mkarchiso no proxy variables. Not a
+# sandbox: the container shares the host network (pacman downloads with it), so a script could
+# still reach a raw IP, or a DNS server the host runs on 127.0.0.1 (glibc's fallback with an
+# empty file). The release build on GitHub has neither (wpscan's update fails there). What a
+# script must never do is fetch code: whatweb, cewl, evil-winrm and certipy used to fetch
+# gems/pip packages from theirs; monodot now builds them itself with every dependency pinned and
+# checksummed (see pkg/README.md), and check-image.sh fails the build on any install script that
+# downloads code or runs an unreviewed self-updater. NetworkManager writes the real servers
 # into this file at boot.
 printf '# Resolver configuration file.\n# See resolv.conf(5) for details.\n' > "$A/etc/resolv.conf"
 chmod 644 "$A/etc/resolv.conf"

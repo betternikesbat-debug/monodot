@@ -1497,6 +1497,10 @@ WordPress, this is your next step.
   wpscan --url http://10.0.0.5 -U users.txt -P passwords.txt   # brute-force logins
   wpscan --url http://10.0.0.5 --api-token TOKEN # include CVE data (free token from wpscan.com)
 
+First run: monodot ships without WPScan's plugin/theme database (~25 MB). The first scan
+downloads it into ~/.cache/wpscan, so it needs internet; to prepare for an offline lab, run
+  wpscan --update
+once while online.
 Vulnerability data needs a free API token; without it you still get enumeration.
 Found usernames + a wordlist feed the --password brute force (watch for lockouts).
 Docs: wpscan -h · https://github.com/wpscanteam/wpscan""")
