@@ -20,7 +20,11 @@ table inet monodot_anon {
 
 	chain out {
 		type filter hook output priority filter; policy drop;
-		oif "lo" accept                               # includes everything redirected to Tor
+		oif "lo" accept
+		# what redirect_out sent to Tor: this hook still sees the original interface
+		# (wlan0, eth0), not lo, so it needs its own rules
+		ip daddr 127.0.0.1 tcp dport 9040 accept
+		ip daddr 127.0.0.1 udp dport 9053 accept
 		meta skuid "tor" accept
 		udp sport 68 udp dport 67 accept              # DHCP renewals keep the address
 		# the rest: IPv6, UDP (games, voice, QUIC), ICMP, and any connection that existed
