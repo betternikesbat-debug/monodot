@@ -255,7 +255,8 @@ python-evdev
 monodot-theme
 # --- Kali Linux's default tool set (kali-linux-default), Arch/BlackArch names ---
 # Kali's 210 default packages: the rest are already above, or have no Arch package.
-# Left out: autopsy (1.8 GB here; sleuthkit is installed), python2 (end of life).
+# Left out: autopsy (1.8 GB here; sleuthkit is installed), python2 (end of life),
+# empire (its install script pip-installs code from PyPI).
 apache
 atftp
 axel
@@ -274,7 +275,6 @@ dmitry
 dns2tcp
 dnschef
 dos2unix
-empire
 enum4linux
 exe2hex
 expect
