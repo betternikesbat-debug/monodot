@@ -1,0 +1,12 @@
+# Tor for monodot anonymous mode (monodot-anon-tor.service).
+# Your own /etc/tor/torrc and tor.service are separate and untouched.
+DataDirectory /var/lib/monodot-anon-tor
+Log notice stdout
+SocksPort 127.0.0.1:9050
+# The firewall sends every new TCP connection here, and every DNS lookup to DNSPort.
+TransPort 127.0.0.1:9040 IsolateClientAddr IsolateClientProtocol IsolateDestAddr IsolateDestPort
+DNSPort 127.0.0.1:9053
+# .onion names resolve to addresses in this range; connecting to one reaches the onion service.
+AutomapHostsOnResolve 1
+AutomapHostsSuffixes .onion,.exit
+VirtualAddrNetworkIPv4 10.192.0.0/10

@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Anonymous mode on/off: a small kdialog front-end for monodot-anon.
+set -u
+T="Anonymous mode"
+
+run() {   # run monodot-anon as root through polkit; show the result
+  local out rc
+  out=$(pkexec /usr/bin/monodot-anon "$@" 2>&1); rc=$?
+  case $rc in
+    0)       kdialog --title "$T" --passivepopup "$(tail -n2 <<<"$out")" 10 ;;
+    126|127) ;;                                   # password dialog cancelled
+    *)       kdialog --title "$T" --error "$out" ;;
+  esac
+}
+
+if monodot-anon status --quiet; then
+  kdialog --title "$T" --yes-label "Turn off" --no-label "Keep on" \
+    --yesno "$(monodot-anon status --check 2>&1)
+
+Turn anonymous mode off?" || exit 0
+  run stop
+else
+  kdialog --title "$T" --continue-label "Turn on" --warningcontinuecancel \
+"Everything this computer sends goes through Tor. What Tor can't carry is blocked:
+games and voice chat (UDP), IPv6, printers and other devices on your network.
+If Tor stops, the internet stops too: nothing slips out around it.
+
+Your network reconnects with a new random MAC address.
+
+This is not Tails. Browsers keep their cookies and logins, and any account you
+sign in to knows who you are. For browsing, use Tor Browser.
+
+Anonymous mode turns off at reboot." || exit 0
+  run start
+fi

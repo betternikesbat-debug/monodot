@@ -1,0 +1,36 @@
+[Unit]
+Description=Tor for monodot anonymous mode
+Documentation=man:tor(1)
+After=network.target
+# both want 127.0.0.1:9050
+Conflicts=tor.service
+
+[Service]
+Type=notify
+NotifyAccess=all
+User=tor
+Group=tor
+StateDirectory=monodot-anon-tor
+StateDirectoryMode=0700
+ExecStartPre=/usr/bin/tor -f /usr/lib/monodot/anon/torrc --verify-config
+ExecStart=/usr/bin/tor -f /usr/lib/monodot/anon/torrc
+ExecReload=/bin/kill -HUP $MAINPID
+KillSignal=SIGINT
+TimeoutSec=60
+Restart=on-failure
+LimitNOFILE=32768
+# hardening: tor only needs its state directory and the network
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native

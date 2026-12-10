@@ -1104,6 +1104,55 @@ TOPICS = {
                   "Hide data yourself, then recover it.", "aperisolve.com for layered image checks."],
         tools=["binwalk", "exiftool", "zsteg", "stegseek", "outguess", "stegsolve", "foremost"],
     ),
+    "anonymity": dict(
+        title="Anonymity & Tor",
+        intro=(
+            "Anonymity means the sites and services you use cannot tell who or where you are, "
+            "and the network you sit on cannot tell what you do. Tor gets you most of the way by "
+            "relaying traffic through three volunteer servers, so no single one knows both who "
+            "you are and what you reach. monodot's anonymous mode (monodot-anon) sends every "
+            "TCP connection and DNS lookup on the computer through Tor, blocks everything else, "
+            "and reconnects with a random MAC address.\n\n"
+            "Tools are the easy half. People are deanonymised by what they do: logging in to "
+            "their own accounts, reusing a username, a browser fingerprint, a document's "
+            "metadata, or one connection made before the protection was on."),
+        concepts=[
+            ("Transparent proxy vs Tor Browser", "Anonymous mode pushes all traffic through "
+             "Tor, but your normal browser still has its cookies, logins and a unique "
+             "fingerprint. Tor Browser is built so every user looks the same; use it for the web."),
+            ("Kill switch", "If Tor stops, a good setup cuts the network instead of falling back "
+             "to a direct connection. monodot-anon refuses every packet that is not Tor's own."),
+            ("What Tor cannot carry", "Only TCP. UDP (games, voice, QUIC), ICMP (ping) and IPv6 "
+             "are blocked in anonymous mode, and so is your local network."),
+            ("Exit nodes", "The last relay sees your traffic as it leaves Tor. Anything not "
+             "encrypted end to end (plain HTTP, old mail protocols) can be read or changed there."),
+            ("Local identifiers", "The MAC address and the DHCP hostname identify the computer "
+             "to the network you join; anonymous mode randomises the first and hides the second."),
+        ],
+        workflow=[
+            "Decide what you are hiding and from whom: a website, your network, your ISP.",
+            "Turn anonymous mode on (menu: Anonymous mode, or sudo monodot-anon start).",
+            "Wait for Tor to connect, then confirm: monodot-anon status --check.",
+            "Browse with Tor Browser (torbrowser-launcher); keep other apps closed.",
+            "Never sign in to an account tied to your real identity in the same session.",
+            "Turn it off when done (sudo monodot-anon stop); a reboot also ends it.",
+        ],
+        defense=[
+            "Defenders see Tor as connections to known relay addresses; the relay list is public.",
+            "Sites can block or challenge Tor exits, and many do for sign-ups and payments.",
+            "Rate limits and behaviour, not IP addresses, are what stop abuse from Tor.",
+        ],
+        pitfalls=[
+            "Thinking a VPN-like switch makes you anonymous while you stay logged in everywhere.",
+            "Opening downloaded documents while online: they can fetch resources outside Tor.",
+            "Expecting games, voice chat or LAN devices to work in anonymous mode; they cannot.",
+            "Using anonymity to test systems you are not authorised to test. It is still illegal.",
+        ],
+        practice=["Turn anonymous mode on and compare monodot-anon status --check with it off.",
+                  "Watch Tor's circuits with nyx while you browse.",
+                  "Read the Tor Project's support pages: support.torproject.org"],
+        tools=["monodot-anon", "torbrowser-launcher", "tor", "nyx", "torsocks", "macchanger"],
+    ),
     "defense": dict(
         title="Hardening & blue team",
         intro=(
@@ -1793,6 +1842,71 @@ down first.
 NetworkManager can revert this; for a lasting change configure it there instead.
 Spoofing a MAC to bypass access control is only acceptable within an authorised scope.
 Docs: man macchanger""")
+
+# ============================ ANONYMITY ============================
+TOOLS["monodot-anon"] = dict(pkg="monodot-theme", title="monodot-anon — anonymous mode (everything through Tor)", oneliner="Routes all traffic through Tor with a kill switch and a random MAC.", body="""\
+Anonymous mode sends every TCP connection and DNS lookup on this computer through Tor.
+Everything else (UDP, IPv6, ICMP, your local network) is refused, and if Tor stops the
+internet stops too. The network reconnects with a random MAC address and stops sending
+the hostname to DHCP. From the menu: Anonymous mode. From a terminal:
+
+  sudo monodot-anon start              # on (takes 10-60 s for Tor to connect)
+  monodot-anon status --check          # on? Tor connected? traffic really exits via Tor?
+  sudo monodot-anon stop               # off: traffic goes out directly again
+  sudo monodot-anon start --keep-mac   # on, but keep the real MAC (networks that filter MACs)
+
+It turns off at reboot. It is not Tails: browsers keep cookies and logins, so use
+Tor Browser for the web. It will not start while focus mode is on.
+Tor's log: journalctl -u monodot-anon-tor""")
+
+TOOLS["torbrowser-launcher"] = dict(pkg="torbrowser-launcher", title="Tor Browser (torbrowser-launcher)", oneliner="Downloads, verifies and starts Tor Browser, the browser built for anonymity.", body="""\
+Tor Browser makes every user look alike: same window sizes, fonts and settings, no
+history, cookies cleared on exit. The launcher downloads it from the Tor Project on
+first start and checks its signature.
+
+  torbrowser-launcher                  # first run downloads; later runs just start it
+  torbrowser-launcher --settings       # update or reinstall settings
+
+Tor Browser already sends all of its own traffic through Tor, so it does not need
+anonymous mode. With anonymous mode on it still works, but its Tor then runs inside the
+system's Tor: slower, never less private. Keep the window size it opens with;
+maximising it makes you easier to fingerprint.
+Docs: https://tb-manual.torproject.org""")
+
+TOOLS["tor"] = dict(pkg="tor", title="tor — the Tor client", oneliner="Runs a Tor client: a SOCKS proxy that relays connections through Tor.", body="""\
+Anonymous mode starts its own copy (monodot-anon-tor.service). For your own setups,
+the package's service uses /etc/tor/torrc and listens on 127.0.0.1:9050 (SOCKS):
+
+  sudo systemctl start tor             # your own Tor (stops anonymous mode's copy)
+  curl --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip
+  tor --verify-config -f /etc/tor/torrc
+
+--socks5-hostname makes curl resolve names through Tor too; plain --socks5 leaks
+DNS lookups to your normal resolver.
+Docs: man tor · https://support.torproject.org""")
+
+TOOLS["nyx"] = dict(pkg="nyx", title="nyx — Tor monitor", oneliner="Terminal monitor for a running Tor: bandwidth, circuits, log.", body="""\
+nyx talks to Tor's control port and shows live bandwidth, circuits and log messages.
+Tor needs a control port for it; add to /etc/tor/torrc and restart tor:
+
+  ControlPort 9051
+  CookieAuthentication 1
+
+  sudo -u tor nyx                      # or add yourself to the 'tor' group
+
+Keys: arrow keys switch pages, q quits.
+Docs: man nyx · https://nyx.torproject.org""")
+
+TOOLS["torsocks"] = dict(pkg="torsocks", title="torsocks — run one program through Tor", oneliner="Sends one command's connections through Tor's SOCKS port.", body="""\
+torsocks wraps a single command so its TCP connections go through Tor (127.0.0.1:9050)
+and its DNS lookups are resolved by Tor. Programs that use UDP are blocked.
+
+  torsocks curl https://check.torproject.org/api/ip
+  torsocks ssh user@example.onion
+  . torsocks on                        # whole shell through Tor; '. torsocks off' to undo
+
+It needs a running Tor on port 9050: anonymous mode's, or 'sudo systemctl start tor'.
+Docs: man torsocks""")
 
 # ============================ NETWORK ============================
 TOOLS["wireshark"] = dict(pkg="wireshark-qt", title="Wireshark — packet analyser (GUI)", oneliner="Captures and dissects network traffic packet by packet.", body="""\

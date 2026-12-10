@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# monodot-anon: send all of this computer's traffic through Tor, or none of it.
+#
+#   monodot-anon start [--keep-mac]   firewall kill switch, new random MAC, Tor   (root)
+#   monodot-anon stop                 back to normal                              (root)
+#   monodot-anon status [--check]     on/off and Tor's progress; --check asks
+#                                     check.torproject.org whether traffic exits via Tor
+#   monodot-anon status --quiet       exit 0 if on, 1 if off (no output)
+#
+# Everything it changes lives in /run and in a firewall table, so a reboot always
+# returns to normal. Order matters: the kill switch goes up first and comes down last,
+# so nothing leaves outside Tor while anonymous mode is changing state.
+set -uo pipefail
+
+LIB=/usr/lib/monodot/anon
+TABLE=(inet monodot_anon)          # nft family + name
+RUN=/run/monodot-anon                          # "on" marker, readable by everyone
+NM_DROPIN=/run/NetworkManager/conf.d/90-monodot-anon.conf
+UNIT=monodot-anon-tor.service
+
+die() { echo "monodot-anon: $*" >&2; exit 1; }
+need_root() { [[ $EUID -eq 0 ]] || die "needs root:  sudo monodot-anon $1"; }
+is_on() { [[ -e $RUN/on ]]; }
+
+# Re-activate the wired and Wi-Fi connections that are up, so a changed MAC address and
+# DHCP hostname setting take effect now.
+reconnect() {
+  nmcli general reload conf >/dev/null 2>&1 || true
+  local uuid type
+  while IFS=: read -r uuid type; do
+    case $type in
+      802-3-ethernet|802-11-wireless) nmcli --wait 30 connection up uuid "$uuid" >/dev/null 2>&1 & ;;
+    esac
+  done < <(nmcli -t -f UUID,TYPE connection show --active 2>/dev/null)
+  wait
+}
+
+firewall_down() { nft delete table "${TABLE[@]}" 2>/dev/null; true; }
+
+start() {
+  need_root start
+  local keep_mac=0
+  case ${1:-} in --keep-mac) keep_mac=1 ;; "") ;; *) die "unknown option: $1" ;; esac
+  is_on && { echo "anonymous mode is already on"; exit 0; }
+  # focus mode exists to stop exactly this kind of way around it
+  if command -v monodot-focus >/dev/null && [[ $(monodot-focus status --plain 2>/dev/null) == on* ]]; then
+    die "focus mode is on, and it blocks Tor. Try again when it ends."
+  fi
+  getent passwd tor >/dev/null || die "the 'tor' user is missing (is the tor package installed?)"
+
+  # 1. kill switch: from here on nothing leaves except through Tor
+  nft -f "$LIB/anon.nft" || { firewall_down; die "could not load the firewall rules; nothing was changed"; }
+  install -d -m 755 "$RUN"
+  : > "$RUN/on"
+  # 2. new random MAC address, no hostname to DHCP (before Tor, so Tor never connects
+  #    from the real one)
+  if (( keep_mac )); then
+    echo "keeping this computer's own MAC address"
+  else
+    install -Dm644 "$LIB/90-monodot-anon.conf" "$NM_DROPIN"
+    echo "reconnecting with a random MAC address..."
+    reconnect
+  fi
+  # 3. Tor
+  if ! systemctl start "$UNIT"; then
+    stop_all
+    die "Tor did not start (journalctl -u $UNIT); anonymous mode is off again"
+  fi
+  echo "anonymous mode is on. Tor takes 10-60 seconds to connect; until then nothing loads."
+  echo "Check it:  monodot-anon status --check"
+}
+
+stop_all() {
+  # undo in reverse; the firewall stays up until Tor and the MAC are dealt with
+  if [[ -e $NM_DROPIN ]]; then
+    rm -f "$NM_DROPIN"
+    echo "reconnecting with this computer's own MAC address..."
+    reconnect
+  fi
+  systemctl stop "$UNIT" 2>/dev/null
+  firewall_down
+  rm -rf "$RUN"
+}
+
+stop() {
+  need_root stop
+  is_on || nft list table "${TABLE[@]}" >/dev/null 2>&1 || { echo "anonymous mode is already off"; exit 0; }
+  stop_all
+  echo "anonymous mode is off: traffic goes out directly again"
+}
+
+status() {
+  local quiet=0 check=0
+  for a in "$@"; do
+    case $a in --quiet) quiet=1 ;; --check) check=1 ;; *) die "unknown option: $a" ;; esac
+  done
+  if (( quiet )); then is_on; return; fi
+  if ! is_on; then echo "anonymous mode: off"; return 1; fi
+  echo "anonymous mode: on"
+  [[ -e $NM_DROPIN ]] && echo "  MAC address:  random (new on every connect)" \
+                      || echo "  MAC address:  this computer's own (--keep-mac)"
+  if (( EUID == 0 )); then
+    nft list table "${TABLE[@]}" >/dev/null 2>&1 && echo "  kill switch:  on" \
+      || echo "  kill switch:  MISSING - run: sudo monodot-anon stop, then start"
+  fi
+  if systemctl -q is-active "$UNIT"; then
+    local b
+    b=$(journalctl -q -u "$UNIT" -b -o cat --no-pager 2>/dev/null | grep -o 'Bootstrapped [0-9]*%.*' | tail -n1)
+    echo "  Tor:          running${b:+, $b}"
+  else
+    echo "  Tor:          NOT running - nothing can reach the internet (sudo monodot-anon stop)"
+  fi
+  if (( check )); then
+    local r
+    r=$(curl -fsS -m 20 https://check.torproject.org/api/ip 2>/dev/null)
+    case $r in
+      *'"IsTor":true'*)  echo "  check:        traffic exits through Tor (${r//[{}\"]/})" ;;
+      *'"IsTor":false'*) echo "  check:        NOT through Tor: $r"; return 2 ;;
+      *)                 echo "  check:        no answer from check.torproject.org (Tor still connecting?)" ;;
+    esac
+  fi
+}
+
+case ${1:-} in
+  start)  shift; start "$@" ;;
+  stop)   stop ;;
+  status) shift; status "$@" ;;
+  *) sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 2 ;;
+esac

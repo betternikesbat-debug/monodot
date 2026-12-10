@@ -90,6 +90,16 @@ gamemode
 zram-generator
 lib32-gamemode
 flatpak
+flatpak-kcm
+# --- apps ---
+# Spotify: the launcher downloads Spotify itself (signed) from Spotify on first start
+spotify-launcher
+# --- anonymous mode (monodot-anon) ---
+tor
+nftables
+torbrowser-launcher
+torsocks
+nyx
 # --- fonts ---
 inter-font
 ttf-jetbrains-mono

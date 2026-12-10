@@ -1,0 +1,39 @@
+#!/usr/bin/nft -f
+# monodot anonymous mode: every TCP connection and DNS lookup goes through Tor; everything
+# else is refused. Loaded by `monodot-anon start`, deleted by `monodot-anon stop`, gone at reboot.
+#
+# This is a kill switch, not a preference. The filter chains below refuse any packet that is
+# not Tor's own, so if Tor stops or a program ignores the redirect, it gets no network at all.
+# A drop here holds no matter what other firewall tables accept.
+
+table inet monodot_anon
+delete table inet monodot_anon          # replace an old copy in one step
+
+table inet monodot_anon {
+	chain redirect_out {
+		type nat hook output priority dstnat; policy accept;
+		meta skuid "tor" return                       # Tor's own connections go out directly
+		ip daddr 127.0.0.0/8 return
+		udp dport 53 redirect to :9053                # DNS: Tor resolves it
+		meta nfproto ipv4 meta l4proto tcp redirect to :9040   # TCP: Tor carries it
+	}
+
+	chain out {
+		type filter hook output priority filter; policy drop;
+		oif "lo" accept                               # includes everything redirected to Tor
+		meta skuid "tor" accept
+		udp sport 68 udp dport 67 accept              # DHCP renewals keep the address
+		# the rest: IPv6, UDP (games, voice, QUIC), ICMP, and any connection that existed
+		# before anonymous mode. Refused at once rather than dropped, so programs fall back
+		# (QUIC to TCP, IPv6 to IPv4) without waiting for timeouts.
+		reject with icmpx type admin-prohibited
+	}
+
+	chain in {
+		type filter hook input priority filter; policy drop;
+		iif "lo" accept
+		ct state established,related accept          # replies to Tor
+		udp sport 67 udp dport 68 accept              # DHCP
+		# nothing on the network can open a connection to this computer
+	}
+}

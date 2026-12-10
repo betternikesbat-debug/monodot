@@ -98,5 +98,20 @@ print(" ".join(out))
   chk "every tool page's 'run it' command exists${norun:+ (missing: $norun)}" test -z "$norun"
 fi
 chk "Security Guides folder in /etc/skel/Desktop"       has "etc/skel/Desktop/Security Guides"
+# anonymous mode: everything installed, and off until someone turns it on
+for f in usr/bin/monodot-anon usr/bin/monodot-anon-ui usr/lib/monodot/anon/anon.nft usr/lib/monodot/anon/torrc \
+         usr/lib/monodot/anon/90-monodot-anon.conf usr/lib/systemd/system/monodot-anon-tor.service \
+         usr/share/polkit-1/actions/org.monodot.anon.policy usr/share/applications/monodot-anon.desktop \
+         usr/bin/tor usr/bin/nft; do
+  chk "anonymous mode: $f"                               has "$f"
+done
+chk "anonymous mode is off at boot (its Tor is not enabled)" \
+  bash -c "! grep -qE '\.wants/(monodot-anon-tor|tor)\.service$' '$L'"
+# apps: Spotify's launcher, the claude.ai launcher, Plasma's Flatpak settings
+for f in usr/bin/spotify-launcher usr/share/applications/claude-ai.desktop usr/bin/torbrowser-launcher; do
+  chk "app: $f"                                          has "$f"
+done
+chk "Flatpak permissions page in System Settings (flatpak-kcm)" \
+  bash -c "grep -q '^usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_app-permissions.so$' '$L'"
 if ((fail)); then echo "check-image: FAILED"; exit 1; fi
 echo "check-image: all checks passed"

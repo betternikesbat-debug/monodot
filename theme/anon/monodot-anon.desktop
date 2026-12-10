@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Anonymous mode
+GenericName=Send everything through Tor
+Comment=All traffic through Tor with a kill switch, and a random MAC address
+Exec=monodot-anon-ui
+Icon=security-high
+Terminal=false
+Categories=Network;Security;
+Keywords=tor;anonymous;anonsurf;privacy;kill switch;mac;
