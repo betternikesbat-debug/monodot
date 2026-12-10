@@ -17,7 +17,9 @@ Lutris, gamescope, MangoHud and GameMode.
 | GOG          | **Heroic** Flatpak, preinstalled. GOG has not released a Linux Galaxy client; one is announced for 2027 |
 | other stores | Lutris (Battle.net, EA, Ubisoft, emulators)                                         |
 | tuning       | gamescope, MangoHud (themed), GameMode, zram swap (zstd), split-lock penalty off, `vm.max_map_count` raised, Baloo file indexing off |
-| security     | 126 pentest/defensive tools across 15 topics; a plain-text guide per topic + a how-to page per tool, readable in an editor or via `monodot-sec` (authorised use only) |
+| security     | 131 documented pentest/defensive tools across 16 topics (a plain-text guide per topic + a how-to page per tool, via an editor or `monodot-sec`), plus the Arch/BlackArch equivalents of Kali's default tool set. Authorised use only |
+| anonymity    | **Anonymous mode** (`monodot-anon`, or the menu entry): all traffic through Tor with a firewall kill switch, random MAC, no DHCP hostname. Off at boot. Tor Browser launcher included |
+| apps         | Spotify (`spotify-launcher`), Flatpak with its System Settings permissions page, and a **Claude** menu entry that downloads Anthropic's official Claude Desktop (Linux beta) on first use, after checking Anthropic's signature |
 
 ## The design (see `DESIGN.md`)
 
@@ -124,13 +126,20 @@ a game's executable. Focus mode is a strong commitment device, not a security bo
 
 ## Security tools
 
-monodot ships a curated set of **126 penetration-testing and defensive tools** across 15
+monodot ships a curated set of **131 penetration-testing and defensive tools** across 16
 topics, with a plain-text guide for each topic and a separate how-to page for every tool,
 plus seven background documents (ethics, methodology, lab setup, reporting, a glossary and
 a learning path). Everything is a `.txt` file: open the **Security Guides** folder on the
 desktop in Kate/KWrite, or browse the same content with the `monodot-sec` program. Core
 tools come from Arch's repos; the rest from the [BlackArch](https://blackarch.org) repo,
 which is added to the system so you can update them.
+
+On top of that, the image carries the Arch/BlackArch equivalents of **Kali Linux's default
+tool set** (`kali-linux-default`, about 210 tools; 103 packages beyond the curated set). Not
+every Kali tool: Kali's full set is ~766 packages and ~20 GB, and about a third have no Arch
+package. Install more on demand from BlackArch, e.g. `sudo pacman -S blackarch-<group>`.
+Left out: autopsy (sleuthkit is installed), python2 (end of life), and empire (its install
+script downloads code from PyPI).
 
 > **Authorised testing only.** These tools are for your own systems, lab targets you own,
 > and engagements you have *written* permission to test. Using them against systems you do
@@ -175,8 +184,8 @@ OWASP Juice Shop, and the DVWA / Metasploitable VMs.
   in the boot menu: it uses the open-source nouveau/NVK driver, and the installer keeps that choice.
   The desktop works, but games run slowly. NVIDIA's legacy 580 driver, which would be faster, is not in Arch's official repos.
 - Steam itself downloads about 300 MB on first launch, so it needs a network connection.
-- The live ISO is large (~7.5 GB): Heroic's Flatpak runtimes plus ~9 GB of security tools
-  (seclists wordlists, Ghidra, Metasploit and the JVM tools such as ZAP and jadx are the biggest).
+- The live ISO is large (~9.2 GB; use a 16 GB USB stick): Heroic's Flatpak runtimes plus the security tools
+  (seclists wordlists, Ghidra, Metasploit, Burp Suite and the JVM tools such as ZAP and jadx are the biggest).
   It is a gaming **and** security distro; that is the cost.
 - **DNS:** NetworkManager owns `/etc/resolv.conf` and writes the servers it is given; monodot
   does not run systemd-resolved. A one-shot `monodot-dns-heal` service restores the file
