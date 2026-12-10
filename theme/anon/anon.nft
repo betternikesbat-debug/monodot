@@ -40,4 +40,10 @@ table inet monodot_anon {
 		udp sport 67 udp dport 68 accept              # DHCP
 		# nothing on the network can open a connection to this computer
 	}
+
+	chain routed {
+		type filter hook forward priority filter; policy drop;
+		# nothing is routed through this computer: a hotspot, shared connection, VM or
+		# container network would otherwise reach the internet directly, outside Tor
+	}
 }

@@ -61,13 +61,17 @@ start() {
     echo "reconnecting with a random MAC address..."
     reconnect
   fi
-  # 3. Tor
+  # 3. Tor (its unit conflicts with tor.service, which stop_all starts again afterwards)
+  systemctl -q is-active tor.service && : > "$RUN/tor-was-active"
   if ! systemctl start "$UNIT"; then
     stop_all
     die "Tor did not start (journalctl -u $UNIT); anonymous mode is off again"
   fi
   echo "anonymous mode is on. Tor takes 10-60 seconds to connect; until then nothing loads."
   echo "Check it:  monodot-anon status --check"
+  # the kill switch also blocks NTP, and Tor will not connect with a clock that is far off
+  [[ $(timedatectl show -p NTPSynchronized --value 2>/dev/null) == yes ]] ||
+    echo "note: the clock was never synced. If Tor stays below 100%, check the date and time."
 }
 
 stop_all() {
@@ -79,6 +83,9 @@ stop_all() {
   fi
   systemctl stop "$UNIT" 2>/dev/null
   firewall_down
+  if [[ -e $RUN/tor-was-active ]]; then
+    systemctl start tor.service && echo "started your own tor.service again"
+  fi
   rm -rf "$RUN"
 }
 
@@ -125,5 +132,5 @@ case ${1:-} in
   start)  shift; start "$@" ;;
   stop)   stop ;;
   status) shift; status "$@" ;;
-  *) sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 2 ;;
+  *) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 2 ;;
 esac

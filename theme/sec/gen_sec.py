@@ -1856,7 +1856,8 @@ the hostname to DHCP. From the menu: Anonymous mode. From a terminal:
   sudo monodot-anon start --keep-mac   # on, but keep the real MAC (networks that filter MACs)
 
 It turns off at reboot. It is not Tails: browsers keep cookies and logins, so use
-Tor Browser for the web. It will not start while focus mode is on.
+Tor Browser for the web. Focus mode and anonymous mode cannot be on together.
+Tor needs a correct clock: if it stays below 100%, check the date and time.
 Tor's log: journalctl -u monodot-anon-tor""")
 
 TOOLS["torbrowser-launcher"] = dict(pkg="torbrowser-launcher", title="Tor Browser (torbrowser-launcher)", oneliner="Downloads, verifies and starts Tor Browser, the browser built for anonymity.", body="""\
@@ -1877,7 +1878,7 @@ TOOLS["tor"] = dict(pkg="tor", title="tor — the Tor client", oneliner="Runs a 
 Anonymous mode starts its own copy (monodot-anon-tor.service). For your own setups,
 the package's service uses /etc/tor/torrc and listens on 127.0.0.1:9050 (SOCKS):
 
-  sudo systemctl start tor             # your own Tor (stops anonymous mode's copy)
+  sudo systemctl start tor             # your own Tor (turn anonymous mode off first)
   curl --socks5-hostname 127.0.0.1:9050 https://check.torproject.org/api/ip
   tor --verify-config -f /etc/tor/torrc
 

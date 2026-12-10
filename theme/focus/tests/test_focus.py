@@ -114,6 +114,12 @@ class LocksTest(unittest.TestCase):
             f.start(self.uid, 30, user="root")         # users can't target others
         with self.assertRaises(self.core.FocusError):
             f.start(self.uid, 30, pin="12ab")
+        # anonymous mode's Tor runs as 'tor', out of reach: refuse while it is on
+        os.makedirs(self.p("/run/monodot-anon"))
+        open(self.p("/run/monodot-anon/on"), "w").close()
+        with self.assertRaisesRegex(self.core.FocusError, "anonymous mode"):
+            f.start(self.uid, 30)
+        self.assertFalse(f.active)
 
     def test_guard_cleans_leftovers_without_session(self):
         os.makedirs(os.path.dirname(self.p(self.core.SUDOERS)), exist_ok=True)

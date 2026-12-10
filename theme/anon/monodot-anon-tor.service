@@ -2,7 +2,7 @@
 Description=Tor for monodot anonymous mode
 Documentation=man:tor(1)
 After=network.target
-# both want 127.0.0.1:9050
+# both want 127.0.0.1:9050; monodot-anon restarts tor.service afterwards if it was running
 Conflicts=tor.service
 
 [Service]
@@ -29,7 +29,7 @@ PrivateDevices=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
-RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 RestrictNamespaces=yes
 LockPersonality=yes
 MemoryDenyWriteExecute=yes

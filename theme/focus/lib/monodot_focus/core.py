@@ -33,6 +33,7 @@ FIREFOX_BACKUP = "/var/lib/monodot-focus/firefox-policies.orig.json"
 SUDOERS = "/etc/sudoers.d/zz-monodot-focus"
 POLKIT = "/etc/polkit-1/rules.d/10-monodot-focus.rules"
 HOSTS = "/etc/hosts"
+ANON_MARKER = "/run/monodot-anon/on"     # monodot-anon: all traffic through Tor
 DATA = "/usr/share/monodot-focus"
 MARK_BEGIN = "# >>> monodot focus (managed while focus mode is on) >>>"
 MARK_END = "# <<< monodot focus <<<"
@@ -111,6 +112,8 @@ class Focus:
     def start(self, uid: int, minutes: int, pin: str | None = None, user: str | None = None) -> dict:
         if self.active:
             raise FocusError("focus mode is already on")
+        if os.path.exists(P(ANON_MARKER)):  # its Tor runs as 'tor', out of focus mode's reach
+            raise FocusError("anonymous mode is on and sends everything through Tor; turn it off first")
         if uid != 0 and user is not None:
             raise FocusError("only root can start focus mode for another user")
         name = user or pwd.getpwuid(uid).pw_name
