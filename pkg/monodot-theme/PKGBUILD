@@ -1,6 +1,6 @@
 # Maintainer: Monodot
 pkgname=monodot-theme
-pkgver=1.4.1
+pkgver=1.5.0
 pkgrel=1
 pkgdesc="Monodot desktop: monochrome dot-matrix Plasma 6 theme, widgets, login, boot splash and gaming defaults"
 arch=('any')
@@ -10,7 +10,9 @@ depends=('plasma-desktop' 'plasma5support' 'libksysguard' 'ksystemstats' 'sddm' 
          # focus mode
          'python' 'python-dbus' 'python-gobject' 'python-evdev' 'python-lz4' 'kdialog' 'sudo' 'polkit'
          # anonymous mode
-         'tor' 'nftables' 'networkmanager' 'curl' 'xdg-utils')
+         'tor' 'nftables' 'networkmanager' 'curl' 'xdg-utils'
+         # Claude Desktop installer (checks Anthropic's signature, unpacks the .deb)
+         'gnupg' 'libarchive' 'desktop-file-utils')
 optdepends=('mangohud: themed in-game HUD' 'steam: Steam client' 'flatpak: Heroic (GOG/Epic) launcher'
             'python-anthropic: AI judge for focus mode (needs an API key)'
             'seclists: wordlists the security tools use'
@@ -71,8 +73,17 @@ package() {
   install -Dm644 anon/monodot-anon-tor.service -t "$pkgdir/usr/lib/systemd/system"
   install -Dm644 anon/org.monodot.anon.policy -t "$s/polkit-1/actions"
   install -Dm644 anon/monodot-anon.desktop -t "$s/applications"
-  # Claude: a launcher for claude.ai (Anthropic publishes no Linux desktop app)
-  install -Dm644 applications/claude-ai.desktop -t "$s/applications"
+  # Claude: "Claude" in the menu downloads Anthropic's Claude Desktop (Linux beta, signed
+  # .deb) on first use and keeps it updated; the app itself is not redistributed here
+  install -Dm755 claude/monodot-claude claude/monodot-get-claude -t "$pkgdir/usr/bin"
+  install -Dm644 claude/claude-desktop-archive-keyring.gpg -t "$pkgdir/usr/lib/monodot/claude"
+  install -Dm644 claude/org.monodot.claude.policy -t "$s/polkit-1/actions"
+  install -Dm644 claude/monodot-claude.desktop -t "$s/applications"
+  # Cowork looks for its VM firmware and virtiofsd where Debian puts them
+  # (/usr/share/OVMF is Arch's link to /usr/share/edk2; edk2-ovmf and virtiofsd provide the targets)
+  install -d "$pkgdir/usr/share/edk2" "$pkgdir/usr/libexec"
+  ln -s x64/OVMF_CODE.4m.fd "$pkgdir/usr/share/edk2/OVMF_CODE_4M.fd"
+  ln -s ../lib/virtiofsd "$pkgdir/usr/libexec/virtiofsd"
 
   # ---- security guides & per-tool instructions (plain-text .txt files) ----
   python3 sec/gen_sec.py "$s/monodot-sec"          # START-HERE, guides/, tools/, index.json, ...

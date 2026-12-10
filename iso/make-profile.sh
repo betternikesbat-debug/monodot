@@ -203,7 +203,7 @@ cat > "$A/usr/local/bin/monodot-live-setup" <<'EOF'
 #!/bin/sh
 # Create the passwordless live user (live ISO only; removed by the installer).
 id live >/dev/null 2>&1 && exit 0
-G=$(for g in wheel gamemode audio video input; do getent group $g >/dev/null && printf "%s," $g; done)
+G=$(for g in wheel gamemode audio video input kvm; do getent group $g >/dev/null && printf "%s," $g; done)
 useradd -m -G "${G%,}" -s /bin/bash live
 passwd -d live
 mkdir -p /home/live/Desktop /home/live/.config

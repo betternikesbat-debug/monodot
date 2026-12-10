@@ -94,6 +94,14 @@ flatpak-kcm
 # --- apps ---
 # Spotify: the launcher downloads Spotify itself (signed) from Spotify on first start
 spotify-launcher
+# Claude Desktop (downloaded from Anthropic on first use) and what its Cowork mode runs on
+nss
+gtk3
+libsecret
+libnotify
+qemu-system-x86
+virtiofsd
+bubblewrap
 # --- anonymous mode (monodot-anon) ---
 tor
 nftables

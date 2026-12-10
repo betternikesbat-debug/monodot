@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Claude
+GenericName=AI assistant
+Comment=Anthropic's Claude Desktop: downloads it from Anthropic the first time
+Exec=monodot-claude %U
+Icon=internet-web-browser
+Terminal=false
+Categories=Utility;Development;
+Keywords=ai;claude;anthropic;chat;assistant;code;cowork;

@@ -20,7 +20,7 @@ elif [[ -f $SRC ]]; then
     || { echo "check-image: cannot read $SRC" >&2; exit 2; }
   A=$T/root
   unsquashfs -q -f -d "$A" "$SRC" etc usr/lib/NetworkManager usr/share/monodot-sec/index.json \
-    usr/share/monodot-sec/packages.txt var/lib/pacman/local >/dev/null \
+    usr/share/monodot-sec/packages.txt var/lib/pacman/local usr/lib/monodot/claude >/dev/null \
     || { echo "check-image: cannot extract from $SRC" >&2; exit 2; }
 else
   echo "check-image: $SRC not found" >&2; exit 2
@@ -107,10 +107,18 @@ for f in usr/bin/monodot-anon usr/bin/monodot-anon-ui usr/lib/monodot/anon/anon.
 done
 chk "anonymous mode is off at boot (its Tor is not enabled)" \
   bash -c "! grep -qE '\.wants/(monodot-anon-tor|tor)\.service$' '$L'"
-# apps: Spotify's launcher, the claude.ai launcher, Plasma's Flatpak settings
-for f in usr/bin/spotify-launcher usr/share/applications/claude-ai.desktop usr/bin/torbrowser-launcher; do
+# apps: Spotify's launcher, the Claude Desktop installer, Plasma's Flatpak settings
+for f in usr/bin/spotify-launcher usr/share/applications/monodot-claude.desktop usr/bin/monodot-claude \
+         usr/bin/monodot-get-claude usr/share/polkit-1/actions/org.monodot.claude.policy usr/bin/torbrowser-launcher \
+         usr/bin/qemu-system-x86_64 usr/lib/virtiofsd usr/bin/bwrap \
+         usr/share/edk2/x64/OVMF_CODE.4m.fd usr/share/edk2/OVMF_CODE_4M.fd usr/libexec/virtiofsd; do
   chk "app: $f"                                          has "$f"
 done
+# the installer trusts exactly Anthropic's Claude Desktop signing key (code.claude.com/docs/en/desktop-linux)
+chk "Claude Desktop installer trusts only Anthropic's key (31DD DE24 ... 1A7E CACE)" bash -c \
+  "[[ \$(gpg --homedir \$(mktemp -d) --show-keys --with-colons '$A/usr/lib/monodot/claude/claude-desktop-archive-keyring.gpg' 2>/dev/null | awk -F: '/^fpr/{print \$10}') == 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE ]]"
+chk "Claude Desktop itself is not in the image (downloaded from Anthropic on first use)" \
+  bash -c "! grep -qE '^(opt/claude-desktop|usr/lib/claude-desktop)(/|$)' '$L'"
 chk "Flatpak permissions page in System Settings (flatpak-kcm)" \
   bash -c "grep -q '^usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_app-permissions.so$' '$L'"
 if ((fail)); then echo "check-image: FAILED"; exit 1; fi

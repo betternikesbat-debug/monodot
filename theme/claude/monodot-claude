@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# "Claude" in the menu: starts Claude Desktop, or offers to download it from Anthropic
+# first. Once a day it also checks Anthropic's repository for a newer version.
+set -u
+T="Claude"
+STAMP=${XDG_CACHE_HOME:-$HOME/.cache}/monodot-claude-checked
+
+get() {   # run monodot-get-claude as root through polkit; report failures
+  local out rc
+  kdialog --title "$T" --passivepopup "Downloading Claude Desktop from Anthropic. This takes a few minutes." 8
+  out=$(pkexec /usr/bin/monodot-get-claude install 2>&1); rc=$?
+  case $rc in
+    0)       kdialog --title "$T" --passivepopup "$(tail -n1 <<<"$out")" 6; return 0 ;;
+    126|127) return 1 ;;                                    # password dialog cancelled
+    *)       kdialog --title "$T" --error "$out"; return 1 ;;
+  esac
+}
+
+update_check() {   # at most once a day, only for the copy monodot installed
+  local have new
+  have=$(monodot-get-claude installed 2>/dev/null) || return 0
+  [[ -n $(find "$STAMP" -mmin -1440 2>/dev/null) ]] && return 0
+  mkdir -p "${STAMP%/*}"; touch "$STAMP"
+  new=$(monodot-get-claude latest 2>/dev/null) || return 0
+  [[ -n $new && $new != "$have" && $(printf '%s\n%s\n' "$have" "$new" | sort -V | tail -n1) == "$new" ]] || return 0
+  kdialog --title "$T" --yes-label "Update" --no-label "Later" \
+    --yesno "Claude Desktop $new is available (you have $have). Update now?
+
+Claude will need a restart afterwards." && get
+}
+
+if command -v claude-desktop >/dev/null; then
+  claude-desktop "$@" &
+  update_check
+  exit 0
+fi
+
+kdialog --title "$T" --yes-label "Download" --no-label "Open claude.ai" --yesnocancel \
+"Claude Desktop is not installed yet. Download it from Anthropic?
+About 200 MB to download, 700 MB installed.
+
+It is Anthropic's official app, but its Linux version is a beta made for Ubuntu
+and Debian. monodot is based on Arch, where Anthropic does not support it.
+You sign in with your Claude account.
+
+Or use Claude in the browser at claude.ai."
+case $? in
+  0) get && exec claude-desktop "$@" ;;
+  1) exec xdg-open https://claude.ai/ ;;
+esac

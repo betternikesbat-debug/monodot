@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# monodot-get-claude: install or update Anthropic's Claude Desktop from Anthropic's own
+# package repository, checked against Anthropic's signing key before anything is unpacked.
+#
+#   monodot-get-claude install    download the newest version and install it    (root)
+#   monodot-get-claude remove     uninstall                                     (root)
+#   monodot-get-claude latest     print the newest version Anthropic publishes
+#   monodot-get-claude installed  print the installed version (exit 1 if none)
+#
+# Anthropic builds the Linux app (a beta) for Ubuntu and Debian only. monodot unpacks the
+# same signed .deb into /opt/claude-desktop; Anthropic does not support it on Arch.
+# monodot does not ship the app itself: it is downloaded on this computer, from Anthropic.
+#
+# Chain of trust: Release is signed by Anthropic's key (fingerprint below, from
+# code.claude.com/docs/en/desktop-linux) -> Release lists the SHA-256 of Packages ->
+# Packages lists the SHA-256 and size of the .deb.
+set -euo pipefail
+
+REPO=https://downloads.claude.ai/claude-desktop/apt/stable
+KEYRING=/usr/lib/monodot/claude/claude-desktop-archive-keyring.gpg
+FPR=31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE
+DEST=/opt/claude-desktop
+APPS=/usr/local/share/applications
+VERFILE=$DEST/.monodot-version
+
+T=
+trap 'if [[ -n $T ]]; then rm -rf "$T"; fi' EXIT
+die() { echo "monodot-get-claude: $*" >&2; exit 1; }
+
+fetch() {   # fetch <repo path> <file>: https only, fail on HTTP errors
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 2 -m "${3:-60}" -o "$2" "$REPO/$1" \
+    || die "download failed: $REPO/$1"
+}
+
+sha256() { sha256sum "$1" | cut -d' ' -f1; }
+
+# Verified metadata of the newest claude-desktop for amd64 into $T: prints
+# "version filename sha256 size".
+newest() {
+  local T=$1 want
+  export GNUPGHOME=$T/gnupg; install -d -m700 "$GNUPGHOME"     # leave ~/.gnupg alone
+  [[ $(uname -m) == x86_64 ]] || die "only x86_64 is supported"
+  # the keyring must hold exactly Anthropic's key
+  [[ $(gpg --show-keys --with-colons "$KEYRING" 2>/dev/null | awk -F: '/^fpr/{print $10}') == "$FPR" ]] \
+    || die "the signing key in $KEYRING is not Anthropic's ($FPR)"
+  fetch dists/stable/Release "$T/Release"
+  fetch dists/stable/Release.gpg "$T/Release.gpg"
+  gpgv --keyring "$KEYRING" "$T/Release.gpg" "$T/Release" 2>/dev/null \
+    || die "the repository's signature is not valid: not installing"
+  # an old (validly signed) Release must not roll us back to an old version
+  local vu; vu=$(sed -n 's/^Valid-Until: //p' "$T/Release")
+  if [[ -z $vu ]] || (( $(date -d "$vu" +%s) <= $(date +%s) )); then
+    die "the repository index has expired (Valid-Until: ${vu:-none}); is the clock right?"
+  fi
+  want=$(awk '/^SHA256:/{f=1;next} /^[^ ]/{f=0} f && $3=="main/binary-amd64/Packages"{print $1}' "$T/Release")
+  fetch dists/stable/main/binary-amd64/Packages "$T/Packages"
+  [[ -n $want && $(sha256 "$T/Packages") == "$want" ]] || die "the package list does not match the signed index"
+  awk -v RS= -F'\n' '
+    { p=v=f=s=z=""
+      for (i = 1; i <= NF; i++) {
+        if ($i ~ /^Package: /)  p = substr($i, 10)
+        if ($i ~ /^Version: /)  v = substr($i, 10)
+        if ($i ~ /^Filename: /) f = substr($i, 11)
+        if ($i ~ /^SHA256: /)   s = substr($i, 9)
+        if ($i ~ /^Size: /)     z = substr($i, 7)
+      }
+      if (p == "claude-desktop") print v, f, s, z }' "$T/Packages" | sort -V -k1,1 | tail -n1
+}
+
+install_app() {
+  [[ $EUID -eq 0 ]] || die "needs root:  sudo monodot-get-claude install"
+  # someone installed it another way (an AUR package): leave that alone
+  if [[ ! -e $VERFILE ]] && command -v claude-desktop >/dev/null; then
+    die "Claude Desktop is already installed at $(command -v claude-desktop), not by monodot"
+  fi
+  exec 9>/run/lock/monodot-get-claude.lock; flock -n 9 || die "already running"
+  local ver file sum size
+  T=$(mktemp -d -p /var/tmp monodot-claude.XXXXXX)      # global: the EXIT trap needs it
+  read -r ver file sum size < <(newest "$T") || true
+  [[ -n ${ver:-} ]] || die "Anthropic's repository lists no claude-desktop package"
+  [[ $ver =~ ^[0-9][0-9A-Za-z.+~-]*$ ]] || die "unexpected version: $ver"
+  [[ $file =~ ^pool/main/c/claude-desktop/claude-desktop_[0-9A-Za-z.+~-]+_amd64\.deb$ ]] || die "unexpected file name: $file"
+  [[ $sum =~ ^[0-9a-f]{64}$ && $size =~ ^[0-9]+$ ]] || die "malformed package entry"
+  if [[ -e $VERFILE && $(<"$VERFILE") == "$ver" ]]; then echo "Claude Desktop $ver is already installed"; return; fi
+
+  echo "downloading Claude Desktop $ver from Anthropic ($((size / 1048576)) MB)..."
+  fetch "$file" "$T/c.deb" 1800
+  [[ $(stat -c %s "$T/c.deb") == "$size" && $(sha256 "$T/c.deb") == "$sum" ]] \
+    || die "the download does not match Anthropic's signed checksum: not installing"
+
+  echo "installing into $DEST..."
+  mkdir "$T/deb" "$T/root"
+  bsdtar -xf "$T/c.deb" -C "$T/deb"
+  bsdtar -xf "$T"/deb/data.tar.* -C "$T/root" ./usr/lib/claude-desktop ./usr/share/applications ./usr/share/icons/hicolor/256x256
+  local new=$T/root/usr/lib/claude-desktop
+  [[ -x $new/claude-desktop ]] || die "the package has no usr/lib/claude-desktop/claude-desktop"
+  # Arch allows unprivileged user namespaces, so Chromium's sandbox needs no setuid helper:
+  # drop the bit rather than keep a setuid root binary that pacman does not track
+  chmod 0755 "$new/chrome-sandbox" 2>/dev/null || true
+  install -m644 "$T/root/usr/share/icons/hicolor/256x256/apps/claude-desktop.png" "$new/claude-desktop.png"
+  printf '%s\n' "$ver" > "$new/.monodot-version"
+  chown -R root:root "$new"
+
+  rm -rf "$DEST.new" "$DEST.old"
+  mv "$new" "$DEST.new"
+  [[ -e $DEST ]] && mv "$DEST" "$DEST.old"
+  mv "$DEST.new" "$DEST"
+  rm -rf "$DEST.old"
+
+  install -d /usr/local/bin "$APPS"
+  ln -sfn "$DEST/claude-desktop" /usr/local/bin/claude-desktop
+  sed "s#^Icon=.*#Icon=$DEST/claude-desktop.png#" \
+    "$T/root/usr/share/applications/com.anthropic.Claude.desktop" > "$APPS/com.anthropic.Claude.desktop"
+  # hide monodot's "Claude (install)" menu entry now that the real one is there
+  printf '[Desktop Entry]\nType=Application\nName=Claude\nHidden=true\n' > "$APPS/monodot-claude.desktop"
+  chmod 644 "$APPS"/com.anthropic.Claude.desktop "$APPS"/monodot-claude.desktop
+  update-desktop-database -q "$APPS" 2>/dev/null || true
+  echo "Claude Desktop $ver is installed. Update it from the same menu entry."
+}
+
+remove_app() {
+  [[ $EUID -eq 0 ]] || die "needs root:  sudo monodot-get-claude remove"
+  [[ -e $VERFILE ]] || die "Claude Desktop was not installed by monodot"
+  rm -rf "$DEST"
+  [[ $(readlink /usr/local/bin/claude-desktop 2>/dev/null) == "$DEST/claude-desktop" ]] && rm -f /usr/local/bin/claude-desktop
+  rm -f "$APPS/com.anthropic.Claude.desktop" "$APPS/monodot-claude.desktop"
+  update-desktop-database -q "$APPS" 2>/dev/null || true
+  echo "Claude Desktop removed (your settings stay in ~/.config/Claude)"
+}
+
+case ${1:-} in
+  install)   install_app ;;
+  remove)    remove_app ;;
+  latest)    T=$(mktemp -d); newest "$T" | cut -d' ' -f1 ;;
+  installed) [[ -e $VERFILE ]] && cat "$VERFILE" ;;
+  *) sed -n '2,7s/^# \{0,1\}//p' "$0"; exit 2 ;;
+esac
