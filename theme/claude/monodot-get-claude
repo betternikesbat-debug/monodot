@@ -83,15 +83,27 @@ install_app() {
   [[ $sum =~ ^[0-9a-f]{64}$ && $size =~ ^[0-9]+$ ]] || die "malformed package entry"
   if [[ -e $VERFILE && $(<"$VERFILE") == "$ver" ]]; then echo "Claude Desktop $ver is already installed"; return; fi
 
+  # On the live USB the whole system, /var/tmp and /opt included, lives in RAM (archiso's
+  # cowspace). Peak use is the .deb plus the unpacked tree (about 4.7x the .deb); the old copy
+  # stays until the new one is in place. Check first, so a full cowspace cannot break the session.
+  local need=$(( size * 5 + 64 * 1048576 )) d free
+  [[ -e $DEST ]] && need=$(( need + $(du -sb "$DEST" | cut -f1) ))
+  for d in /var/tmp /opt; do
+    free=$(df --output=avail -B1 "$d" | tail -n1)
+    (( free >= need )) || die "not enough free space in $d: need $((need / 1048576)) MB, have $((free / 1048576)) MB"
+  done
+
   echo "downloading Claude Desktop $ver from Anthropic ($((size / 1048576)) MB)..."
   fetch "$file" "$T/c.deb" 1800
   [[ $(stat -c %s "$T/c.deb") == "$size" && $(sha256 "$T/c.deb") == "$sum" ]] \
     || die "the download does not match Anthropic's signed checksum: not installing"
 
   echo "installing into $DEST..."
-  mkdir "$T/deb" "$T/root"
-  bsdtar -xf "$T/c.deb" -C "$T/deb"
-  bsdtar -xf "$T"/deb/data.tar.* -C "$T/root" ./usr/lib/claude-desktop ./usr/share/applications ./usr/share/icons/hicolor/256x256
+  mkdir "$T/root"
+  # stream the data archive out of the .deb: it is never written out a second time
+  bsdtar -xOf "$T/c.deb" 'data.tar.*' \
+    | bsdtar -xf - -C "$T/root" ./usr/lib/claude-desktop ./usr/share/applications ./usr/share/icons/hicolor/256x256
+  rm -f "$T/c.deb"                                      # free the download before the swap
   local new=$T/root/usr/lib/claude-desktop
   [[ -x $new/claude-desktop ]] || die "the package has no usr/lib/claude-desktop/claude-desktop"
   # Arch allows unprivileged user namespaces, so Chromium's sandbox needs no setuid helper:

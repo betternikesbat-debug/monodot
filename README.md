@@ -184,6 +184,9 @@ OWASP Juice Shop, and the DVWA / Metasploitable VMs.
   in the boot menu: it uses the open-source nouveau/NVK driver, and the installer keeps that choice.
   The desktop works, but games run slowly. NVIDIA's legacy 580 driver, which would be faster, is not in Arch's official repos.
 - Steam itself downloads about 300 MB on first launch, so it needs a network connection.
+- **RAM:** 8 GB or more is comfortable. On the live USB everything you install lives in RAM until
+  reboot: Claude Desktop takes about 700 MB once installed plus about 850 MB while it runs, so with
+  4 GB or less use claude.ai in the browser. Installed to disk, it does not use RAM this way.
 - The live ISO is large (~9.2 GB; use a 16 GB USB stick): Heroic's Flatpak runtimes plus the security tools
   (seclists wordlists, Ghidra, Metasploit, Burp Suite and the JVM tools such as ZAP and jadx are the biggest).
   It is a gaming **and** security distro; that is the cost.

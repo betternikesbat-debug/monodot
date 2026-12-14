@@ -35,10 +35,18 @@ if command -v claude-desktop >/dev/null; then
   exit 0
 fi
 
+NOTE=
+# the live USB keeps everything in RAM, so the app costs memory there until the next reboot
+if [[ -d /run/archiso ]]; then
+  NOTE="
+This is the live USB: the app lives in RAM until you reboot (about 700 MB, plus
+about 850 MB more while it runs). With 4 GB of RAM or less, use claude.ai instead.
+"
+fi
 kdialog --title "$T" --yes-label "Download" --no-label "Open claude.ai" --yesnocancel \
 "Claude Desktop is not installed yet. Download it from Anthropic?
 About 200 MB to download, 700 MB installed.
-
+$NOTE
 It is Anthropic's official app, but its Linux version is a beta made for Ubuntu
 and Debian. monodot is based on Arch, where Anthropic does not support it.
 You sign in with your Claude account.
