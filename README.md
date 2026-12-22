@@ -17,7 +17,7 @@ Lutris, gamescope, MangoHud and GameMode.
 | GOG          | **Heroic** Flatpak, preinstalled. GOG has not released a Linux Galaxy client; one is announced for 2027 |
 | other stores | Lutris (Battle.net, EA, Ubisoft, emulators)                                         |
 | tuning       | gamescope, MangoHud (themed), GameMode, zram swap (zstd), split-lock penalty off, `vm.max_map_count` raised, Baloo file indexing off |
-| wheels       | Logitech **G920** and G923 (Xbox), G29, G27, G25 and other older Logitech wheels, plus USB PID wheels such as Moza, with force feedback from the kernel's own drivers. The G920/G923 is switched from Xbox to PC mode when plugged in |
+| wheels       | Logitech **G920** and G923 (Xbox), G29, G27, G25 and other older Logitech wheels, plus USB PID wheels such as Moza, with force feedback from the kernel's own drivers. **Thrustmaster** T300RS, T248 and T150 through bundled DKMS drivers. The G920/G923 is switched from Xbox to PC mode when plugged in |
 | security     | 131 documented pentest/defensive tools across 16 topics (a plain-text guide per topic + a how-to page per tool, via an editor or `monodot-sec`), plus the Arch/BlackArch equivalents of Kali's default tool set. Authorised use only |
 | anonymity    | **Anonymous mode** (`monodot-anon`, or the menu entry): all traffic through Tor with a firewall kill switch, random MAC, no DHCP hostname. Off at boot. Tor Browser launcher included |
 | apps         | Spotify (`spotify-launcher`), Flatpak with its System Settings permissions page, and a **Claude** menu entry that downloads Anthropic's official Claude Desktop (Linux beta) on first use, after checking Anthropic's signature |
@@ -84,7 +84,7 @@ step from the build notes again. It downloads Heroic, the freedesktop 26.08 runt
 - **Laptop with Intel/AMD + NVIDIA graphics:** games start on the integrated GPU. Add `prime-run`
   to the launch options (`prime-run gamemoderun %command%`) to use the NVIDIA GPU.
 
-### Racing wheel (Logitech G920)
+### Racing wheels (Logitech G920, Thrustmaster)
 
 Plug in the wheel's power supply and USB; nothing to install. The wheel calibrates itself, and
 games see it as a normal wheel with force feedback. To check it outside a game:
@@ -93,6 +93,9 @@ games see it as a normal wheel with force feedback. To check it outside a game:
 ls -l /dev/input/by-id/ | grep -i logitech   # shows the wheel's eventN number
 fftest /dev/input/eventN                     # play force-feedback effects (hold the wheel)
 ```
+
+**Thrustmaster:** set the T150 and T300RS switch to **PS3** before plugging in. A T300RS needs wheel
+firmware 31 or later, which can only be updated from Windows.
 
 If force feedback is missing in one Steam game, turn Steam Input off for that game
 (Properties → Controller).
@@ -197,8 +200,10 @@ OWASP Juice Shop, and the DVWA / Metasploitable VMs.
 - **NVIDIA GTX 10-series and older** are not supported by NVIDIA's open driver. Pick **"monodot (older NVIDIA)"**
   in the boot menu: it uses the open-source nouveau/NVK driver, and the installer keeps that choice.
   The desktop works, but games run slowly. NVIDIA's legacy 580 driver, which would be faster, is not in Arch's official repos.
-- **Racing wheels:** most force-feedback Thrustmaster wheels (T150, T300 and newer) and Fanatec wheels need drivers
-  that are not in the kernel or in Arch's repos (AUR DKMS packages), so they are not included.
+- **Racing wheels:** the Thrustmaster **TMX** has a driver but nothing switches it to full mode, and the **T500RS**
+  has no force-feedback driver. TX, T128, T598, TS-PC and TS-XW support is experimental. Fanatec wheels are not covered.
+  The Thrustmaster drivers are community-made and are rebuilt (DKMS) at every kernel update; a new kernel can
+  break them until they are fixed upstream.
 - Steam itself downloads about 300 MB on first launch, so it needs a network connection.
 - **RAM:** 8 GB or more is comfortable. On the live USB everything you install lives in RAM until
   reboot: Claude Desktop takes about 700 MB once installed plus about 850 MB while it runs, so with

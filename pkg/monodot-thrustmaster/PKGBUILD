@@ -1,0 +1,55 @@
+# Maintainer: Monodot
+# Force-feedback drivers for Thrustmaster wheels, which are not in the kernel or in Arch's repos:
+#   hid-tmff2    T300RS, T248; experimental: TX, T128, T598, TS-PC, TS-XW, T-GT II
+#   hid-t150     T150, TMX
+#   hid-tminit   switches a wheel from its start-up mode to full mode when it is plugged in
+# They are installed as DKMS sources, so every kernel update rebuilds them on this computer.
+# Each source is pinned to a commit. Nothing is downloaded when the package is installed.
+pkgname=monodot-thrustmaster
+_tmff2=7a1274d25b2304deed326c5a43bf3617fedcb990
+_tminit=8c4547288a6c182ed4ff131e36f710f11a76c4a9
+_t150=f7ecb30c65ee5f7870e921bc0a2354df8e1e8100
+_tmff2ver=0.83.r16
+_t150ver=1.0
+pkgver=0.83.r16
+pkgrel=1
+pkgdesc="Force-feedback drivers for Thrustmaster racing wheels (hid-tmff2, hid-t150), built with DKMS"
+arch=('any')
+url="https://github.com/Kimplul/hid-tmff2"
+license=('GPL-2.0-only' 'GPL-3.0-only')
+depends=('dkms' 'linux-headers')
+makedepends=('git')
+provides=('hid-tmff2-dkms' 't150-dkms')
+conflicts=('hid-tmff2-dkms' 'hid-tmff2-dkms-git' 't150-dkms' 't150-dkms-git' 'hid-tminit-dkms-git')
+source=("hid-tmff2::git+https://github.com/Kimplul/hid-tmff2.git#commit=$_tmff2"
+        "hid-tminit::git+https://github.com/Kimplul/hid-tminit.git#commit=$_tminit"
+        "t150_driver::git+https://github.com/scarburato/t150_driver.git#commit=$_t150"
+        "monodot-thrustmaster.conf" "70-monodot-thrustmaster.rules")
+sha256sums=('SKIP' 'SKIP' 'SKIP'
+            'aaf3ea9a4967c982969e7dc6621dfb563112cb3c4fbbe371aa29f57cd903e534'
+            '16fd51a8c350472dd365cd3fd3f77b789a1ac35cbb109ce7903f6a0d707e79dd')
+
+prepare() {
+  # the pinned commits, nothing else
+  [ "$(git -C hid-tmff2 rev-parse HEAD)" = "$_tmff2" ]
+  [ "$(git -C hid-tminit rev-parse HEAD)" = "$_tminit" ]
+  [ "$(git -C t150_driver rev-parse HEAD)" = "$_t150" ]
+  # hid-tminit must be the revision that hid-tmff2 itself pins as its submodule
+  [ "$(git -C hid-tmff2 rev-parse HEAD:deps/hid-tminit)" = "$_tminit" ]
+}
+
+package() {
+  local d="$pkgdir/usr/src/hid-tmff2-$_tmff2ver" t="$pkgdir/usr/src/t150-$_t150ver" l="$pkgdir/usr/share/licenses/$pkgname"
+  install -d "$d/deps/hid-tminit" "$t" "$l"
+  cp -r --no-preserve=ownership hid-tmff2/{Kbuild,Makefile,src} "$d/"
+  install -m644 hid-tminit/{Kbuild,Makefile,*.c,*.h} "$d/deps/hid-tminit/"
+  sed "s/^PACKAGE_VERSION=.*/PACKAGE_VERSION=\"$_tmff2ver\"/" hid-tmff2/dkms/dkms.conf > "$d/dkms.conf"
+  cp -r --no-preserve=ownership t150_driver/hid-t150 "$t/"
+  install -m644 t150_driver/dkms_make.mak "$t/Makefile"
+  install -m644 t150_driver/dkms.conf "$t/dkms.conf"
+  install -m644 hid-tmff2/LICENSE "$l/hid-tmff2"
+  install -m644 hid-tminit/LICENSE "$l/hid-tminit"
+  install -m644 t150_driver/LICENSE "$l/t150"
+  install -Dm644 monodot-thrustmaster.conf -t "$pkgdir/usr/lib/modprobe.d"
+  install -Dm644 70-monodot-thrustmaster.rules -t "$pkgdir/usr/lib/udev/rules.d"
+}

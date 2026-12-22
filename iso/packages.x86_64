@@ -93,6 +93,11 @@ lib32-gamemode
 # G920 / G923 Xbox starts in Xbox mode (046d:c261 / c26d), which has no driver:
 # usb_modeswitch's udev rule switches it to PC mode when it is plugged in.
 usb_modeswitch
+# Thrustmaster (T300RS, T248, T150...): not in the kernel, so DKMS builds them here and again
+# after every kernel update, which needs the kernel headers.
+linux-headers
+dkms
+monodot-thrustmaster
 # fftest (force feedback), jstest, evdev-joystick
 linuxconsole
 flatpak

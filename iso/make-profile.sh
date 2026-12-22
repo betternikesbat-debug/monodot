@@ -171,6 +171,21 @@ When = PostTransaction
 Exec = /bin/sh -c "rm -rf /root/.cache/wpscan; rmdir /root/.cache 2>/dev/null; true"
 EOF
 
+# DKMS creates a module signing key on its first build. Shipped in the image, that private key
+# would be the same on every monodot system; without it, each system makes its own.
+cat > "$A/etc/pacman.d/hooks/zzzz98-monodot-dkms-key.hook" <<'EOF'
+# remove from airootfs!
+[Trigger]
+Operation = Install
+Type = Package
+Target = dkms
+
+[Action]
+Description = Removing the DKMS signing key made during the image build...
+When = PostTransaction
+Exec = /bin/sh -c "rm -f /var/lib/dkms/mok.key /var/lib/dkms/mok.pub"
+EOF
+
 # Stock, empty resolv.conf; NetworkManager writes the real servers into it at boot.
 printf '# Resolver configuration file.\n# See resolv.conf(5) for details.\n' > "$A/etc/resolv.conf"
 chmod 644 "$A/etc/resolv.conf"

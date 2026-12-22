@@ -1,0 +1,4 @@
+# Thrustmaster wheels: let the logged-in user's games open the raw HID device (from hid-tmff2)
+KERNEL=="hidraw*", ATTRS{idVendor}=="044f", ATTRS{idProduct}=="b66e|b66f|b66d|b696|b669|b692|b689|b677|b67f", MODE="0660", TAG+="uaccess"
+# T-LCM pedals on their own USB port are a joystick, not an accelerometer
+SUBSYSTEM=="input", ATTRS{idVendor}=="044f", ATTRS{idProduct}=="b371", ENV{ID_INPUT_JOYSTICK}="1", ENV{ID_INPUT_ACCELEROMETER}="0", TAG+="uaccess"

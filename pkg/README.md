@@ -10,6 +10,7 @@ pacman repo the ISO is built from.
 | `monodot-cewl` | CeWL and FAB, with their Ruby gems bundled in |
 | `monodot-evil-winrm` | Evil-WinRM, with its Ruby gems bundled in |
 | `monodot-certipy` | Certipy, built on Arch's Python packages |
+| `monodot-thrustmaster` | Thrustmaster wheel drivers (hid-tmff2, hid-t150) as DKMS sources, pinned to commits |
 
 ## Why monodot builds these four tools itself
 

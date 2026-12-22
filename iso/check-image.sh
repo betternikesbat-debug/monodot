@@ -127,6 +127,13 @@ for f in usr/bin/usb_modeswitch usr/bin/usb_modeswitch_dispatcher usr/lib/udev/r
          usr/share/usb_modeswitch/046d:c261 usr/share/usb_modeswitch/046d:c26d usr/bin/fftest; do
   chk "wheels: $f"                                       has "$f"
 done
+# Thrustmaster drivers: DKMS must have built every module for the kernel in the image
+kver=$(sed -n 's#^usr/lib/modules/\([^/]*\)/vmlinuz$#\1#p' "$L")
+for m in hid-tmff-new hid-tminit-new usb-tminit-new hid-t150; do
+  chk "wheels: DKMS built $m for ${kver:-?}"             has "usr/lib/modules/$kver/updates/dkms/$m.ko.zst"
+done
+chk "no DKMS signing key in the image (each system makes its own)" \
+  bash -c "! grep -qE '^var/lib/dkms/mok\.' '$L'"
 chk "Flatpak permissions page in System Settings (flatpak-kcm)" \
   bash -c "grep -q '^usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_app-permissions.so$' '$L'"
 if ((fail)); then echo "check-image: FAILED"; exit 1; fi
