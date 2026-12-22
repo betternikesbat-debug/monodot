@@ -89,6 +89,12 @@ lib32-mangohud
 gamemode
 zram-generator
 lib32-gamemode
+# Racing wheels. The drivers (force feedback included) are in the kernel, but a Logitech
+# G920 / G923 Xbox starts in Xbox mode (046d:c261 / c26d), which has no driver:
+# usb_modeswitch's udev rule switches it to PC mode when it is plugged in.
+usb_modeswitch
+# fftest (force feedback), jstest, evdev-joystick
+linuxconsole
 flatpak
 flatpak-kcm
 # --- apps ---

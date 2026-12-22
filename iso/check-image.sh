@@ -119,6 +119,14 @@ chk "Claude Desktop installer trusts only Anthropic's key (31DD DE24 ... 1A7E CA
   "[[ \$(gpg --homedir \$(mktemp -d) --show-keys --with-colons '$A/usr/lib/monodot/claude/claude-desktop-archive-keyring.gpg' 2>/dev/null | awk -F: '/^fpr/{print \$10}') == 31DDDE24DDFAB679F42D7BD2BAA929FF1A7ECACE ]]"
 chk "Claude Desktop itself is not in the image (downloaded from Anthropic on first use)" \
   bash -c "! grep -qE '^(opt/claude-desktop|usr/lib/claude-desktop)(/|$)' '$L'"
+# racing wheels: kernel drivers, and the switch out of Xbox mode for the Logitech G920 / G923 Xbox
+for m in hid-logitech-hidpp hid-logitech hid-universal-pidff hid-thrustmaster; do
+  chk "wheels: kernel module $m"                         grep -qE "^usr/lib/modules/[^/]+/kernel/drivers/hid/$m\.ko" "$L"
+done
+for f in usr/bin/usb_modeswitch usr/bin/usb_modeswitch_dispatcher usr/lib/udev/rules.d/40-usb_modeswitch.rules \
+         usr/share/usb_modeswitch/046d:c261 usr/share/usb_modeswitch/046d:c26d usr/bin/fftest; do
+  chk "wheels: $f"                                       has "$f"
+done
 chk "Flatpak permissions page in System Settings (flatpak-kcm)" \
   bash -c "grep -q '^usr/lib/qt6/plugins/plasma/kcms/systemsettings/kcm_app-permissions.so$' '$L'"
 if ((fail)); then echo "check-image: FAILED"; exit 1; fi
