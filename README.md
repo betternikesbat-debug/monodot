@@ -36,7 +36,7 @@ Lutris, gamescope, MangoHud and GameMode.
 
 ## Download
 
-The ISO (about 7 GB) is attached to each [GitHub release](../../releases) in parts, because GitHub
+The ISO (about 9.4 GB) is attached to each [GitHub release](../../releases) in parts, because GitHub
 limits each file to 2 GB. Releases are built by GitHub Actions: **Actions → build ISO → Run workflow**
 (or push a `v*` tag), about an hour. Download **every** `.part` file and `SHA256SUMS` into one folder, then
 (replace the date with the release's):
@@ -50,7 +50,7 @@ sha256sum -c SHA256SUMS
 ```
 
 Every line must say `OK`. On Windows, join all parts in order with `copy /b`, e.g.
-`copy /b monodot.iso.part1+monodot.iso.part2+monodot.iso.part3+monodot.iso.part4 monodot.iso`
+`copy /b monodot.iso.part1+monodot.iso.part2+monodot.iso.part3+monodot.iso.part4+monodot.iso.part5 monodot.iso`
 (the release notes print the exact command).
 
 ## Build
@@ -209,7 +209,7 @@ OWASP Juice Shop, and the DVWA / Metasploitable VMs.
 - **RAM:** 8 GB or more is comfortable. On the live USB everything you install lives in RAM until
   reboot: Claude Desktop takes about 700 MB once installed plus about 850 MB while it runs, so with
   4 GB or less use claude.ai in the browser. Installed to disk, it does not use RAM this way.
-- The live ISO is large (~9.2 GB; use a 16 GB USB stick): Heroic's Flatpak runtimes plus the security tools
+- The live ISO is large (~9.4 GB; use a 16 GB USB stick): Heroic's Flatpak runtimes plus the security tools
   (seclists wordlists, Ghidra, Metasploit, Burp Suite and the JVM tools such as ZAP and jadx are the biggest).
   It is a gaming **and** security distro; that is the cost.
 - **DNS:** NetworkManager owns `/etc/resolv.conf` and writes the servers it is given; monodot
