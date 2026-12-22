@@ -132,6 +132,9 @@ kver=$(sed -n 's#^usr/lib/modules/\([^/]*\)/vmlinuz$#\1#p' "$L")
 for m in hid-tmff-new hid-tminit-new usb-tminit-new hid-t150; do
   chk "wheels: DKMS built $m for ${kver:-?}"             has "usr/lib/modules/$kver/updates/dkms/$m.ko.zst"
 done
+case $kver in 7.3.*|7.4.*)
+  chk "wheels: G920 force-feedback fix built for $kver"  has "usr/lib/modules/$kver/updates/dkms/hid-logitech-hidpp.ko.zst" ;;
+esac
 chk "no DKMS signing key in the image (each system makes its own)" \
   bash -c "! grep -qE '^var/lib/dkms/mok\.' '$L'"
 chk "Flatpak permissions page in System Settings (flatpak-kcm)" \

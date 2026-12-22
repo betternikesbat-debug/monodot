@@ -202,6 +202,7 @@ OWASP Juice Shop, and the DVWA / Metasploitable VMs.
   The desktop works, but games run slowly. NVIDIA's legacy 580 driver, which would be faster, is not in Arch's official repos.
 - **Racing wheels:** the Thrustmaster **TMX** has a driver but nothing switches it to full mode, and the **T500RS**
   has no force-feedback driver. TX, T128, T598, TS-PC and TS-XW support is experimental. Fanatec wheels are not covered.
+  Linux 7.3 and 7.4 broke force feedback on the G920/G923; monodot bundles the upstream fix for those kernels.
   The Thrustmaster drivers are community-made and are rebuilt (DKMS) at every kernel update; a new kernel can
   break them until they are fixed upstream.
 - Steam itself downloads about 300 MB on first launch, so it needs a network connection.

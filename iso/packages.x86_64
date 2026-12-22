@@ -98,6 +98,8 @@ usb_modeswitch
 linux-headers
 dkms
 monodot-thrustmaster
+# G920/G923 force feedback is broken in Linux 7.3 and 7.4: the kernel's driver plus the upstream fix
+monodot-logitech-hidpp
 # fftest (force feedback), jstest, evdev-joystick
 linuxconsole
 flatpak

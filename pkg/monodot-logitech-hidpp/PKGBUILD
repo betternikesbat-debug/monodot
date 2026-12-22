@@ -1,0 +1,41 @@
+# Maintainer: Monodot
+# The kernel's own Logitech HID++ driver (7.3.9) with one upstream fix, as a DKMS module.
+# Why: in Linux 7.3 and 7.4 the driver asks a G920 / G923 for its force-feedback settings while
+# incoming packets are switched off. The answers are dropped, so the wheel shows up 15 seconds
+# late and has no force feedback. The fix is in Linux's master branch, not in 7.3.10 or 7.4.
+# dkms.conf builds this for 7.3 and 7.4 only; every other kernel keeps its own driver.
+# Remove this package once Arch's kernel has the fix ("io_stopped" in hidpp_input_configured).
+pkgname=monodot-logitech-hidpp
+_kver=7.3.9
+pkgver=$_kver
+pkgrel=1
+pkgdesc="Force feedback fix for the Logitech G920/G923 on Linux 7.3 and 7.4 (DKMS)"
+arch=('any')
+url="https://www.kernel.org"
+license=('GPL-2.0-only')
+depends=('dkms' 'linux-headers')
+_src="https://raw.githubusercontent.com/gregkh/linux/v$_kver/drivers/hid"
+source=("hid-logitech-hidpp-$_kver.c::$_src/hid-logitech-hidpp.c"
+        "hid-ids-$_kver.h::$_src/hid-ids.h"
+        "usbhid-$_kver.h::$_src/usbhid/usbhid.h"
+        "g920-ffb.patch" "Makefile.dkms" "dkms.conf")
+sha256sums=('4940a3b96d06e00614591321722af9844058d77a4f7a84737c627eeae6be0864'
+            'a83edb7ddbd4ba129bcb0a16fc4588bb5c5cc9cb22483794b670169eea3f004b'
+            '2b2368a604e7d276a614cadc981a71eff5fc8d4daa37ef57e9ab54d830cddef4'
+            'd45c7e4c9d2c689c1110487fa8bbeb7df9e328a7962ab02f59d1da240ab1ae53'
+            'a6a0420ad9c35682369dca6de9540c36cac4c85f5b103c60f607c2f068fafef7'
+            'fd36e44c9d0169ea8f0b941a9cd86b0dfbc5741deeb45ba9e8b46513f5c487d1')
+
+prepare() {
+  cp --remove-destination "$(readlink -f hid-logitech-hidpp-$_kver.c)" hid-logitech-hidpp.c
+  patch -p1 < g920-ffb.patch
+}
+
+package() {
+  local d="$pkgdir/usr/src/$pkgname-$pkgver"
+  install -Dm644 hid-logitech-hidpp.c -t "$d"
+  install -Dm644 hid-ids-$_kver.h "$d/hid-ids.h"
+  install -Dm644 usbhid-$_kver.h "$d/usbhid/usbhid.h"
+  install -Dm644 Makefile.dkms "$d/Makefile"
+  sed "s/@VER@/$pkgver/" dkms.conf > "$d/dkms.conf"; chmod 644 "$d/dkms.conf"
+}
