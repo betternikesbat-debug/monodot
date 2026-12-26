@@ -10,16 +10,17 @@ Only the current axis and button positions are compared; they are not stored or 
 """
 import os
 import sys
+import time
 
 import dbus
 import evdev
 from evdev import ecodes
-from dbus.mainloop.glib import DBusGMainLoop
-from gi.repository import GLib
 
 POLL_SECONDS = 2
 # An axis must move this much of its range: stick drift and noisy pedals are not activity.
 MOVE = 0.04
+# What python-evdev raises for an unplugged device: active_keys() gives a SystemError.
+GONE = (OSError, SystemError)
 
 
 def is_controller(path: str):
@@ -76,21 +77,20 @@ class Watcher:
                     print(f"watching {self.controllers[path].dev.name} ({path})", flush=True)
                 elif kind is False:
                     self.others[path] = ctime
-            except OSError:
+            except GONE:
                 pass                # unplugged, or udev has not granted access yet: try again
 
-    def tick(self) -> bool:
+    def tick(self) -> None:
         self.scan()
         used = False
         for path, c in list(self.controllers.items()):
             try:
                 used |= c.used()
-            except OSError:         # unplugged
+            except GONE:
                 del self.controllers[path]
                 c.dev.close()
         if used:
             self.user_is_here()
-        return True
 
     def user_is_here(self) -> None:
         try:
@@ -101,11 +101,11 @@ class Watcher:
 
 
 def main() -> None:
-    DBusGMainLoop(set_as_default=True)
     watcher = Watcher(dbus.SessionBus())
-    watcher.tick()
-    GLib.timeout_add_seconds(POLL_SECONDS, watcher.tick)
-    GLib.MainLoop().run()
+    # a plain loop, not a GLib timer: an unexpected error ends the service and systemd restarts it
+    while True:
+        watcher.tick()
+        time.sleep(POLL_SECONDS)
 
 
 if __name__ == "__main__":

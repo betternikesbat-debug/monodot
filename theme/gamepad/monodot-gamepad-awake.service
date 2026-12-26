@@ -5,7 +5,7 @@ After=graphical-session.target
 
 [Service]
 ExecStart=/usr/bin/monodot-gamepad-awake
-Restart=on-failure
+Restart=always
 RestartSec=5
 NoNewPrivileges=yes
 
