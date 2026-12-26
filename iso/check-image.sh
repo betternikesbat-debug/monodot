@@ -128,6 +128,10 @@ for f in usr/bin/usb_modeswitch usr/bin/usb_modeswitch_dispatcher usr/lib/udev/r
          usr/share/usb_modeswitch/046d:c261 usr/share/usb_modeswitch/046d:c26d usr/bin/fftest; do
   chk "wheels: $f"                                       has "$f"
 done
+for f in usr/bin/monodot-gamepad-awake usr/lib/systemd/user/monodot-gamepad-awake.service \
+         usr/lib/systemd/user/graphical-session.target.wants/monodot-gamepad-awake.service; do
+  chk "controllers keep the screen on: $f"               has "$f"
+done
 # Thrustmaster drivers: DKMS must have built every module for the kernel in the image
 kver=$(sed -n 's#^usr/lib/modules/\([^/]*\)/vmlinuz$#\1#p' "$L")
 for m in hid-tmff-new hid-tminit-new usb-tminit-new hid-t150; do

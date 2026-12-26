@@ -100,6 +100,16 @@ firmware 31 or later, which can only be updated from Windows.
 If force feedback is missing in one Steam game, turn Steam Input off for that game
 (Properties → Controller).
 
+### Controllers and wheels keep the screen on
+
+Plasma only counts the keyboard and mouse as activity. monodot also counts controllers and wheels, so the
+screen does not dim, lock or sleep while you play. Stick drift is ignored, and once you stop, the normal
+timeouts apply. To turn it off:
+
+```bash
+systemctl --user mask --now monodot-gamepad-awake
+```
+
 ## Focus mode
 
 Click **focus** on the Game Deck tile (or run `monodot-focus start 2h`). While it runs:

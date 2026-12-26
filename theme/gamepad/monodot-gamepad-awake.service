@@ -1,0 +1,13 @@
+[Unit]
+Description=Count game controllers and racing wheels as user activity (no dimming, lock or sleep while playing)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/monodot-gamepad-awake
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=graphical-session.target

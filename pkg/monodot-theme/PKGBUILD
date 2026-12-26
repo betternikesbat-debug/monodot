@@ -1,13 +1,13 @@
 # Maintainer: Monodot
 pkgname=monodot-theme
-pkgver=1.5.1
+pkgver=1.6.0
 pkgrel=1
 pkgdesc="Monodot desktop: monochrome dot-matrix Plasma 6 theme, widgets, login, boot splash and gaming defaults"
 arch=('any')
 license=('GPL-3.0-or-later' 'OFL-1.1' 'CC-BY-SA-4.0')
 depends=('plasma-desktop' 'plasma5support' 'libksysguard' 'ksystemstats' 'sddm' 'plymouth'
          'inter-font' 'ttf-jetbrains-mono' 'breeze' 'konsole' 'gamemode' 'zram-generator'
-         # focus mode
+         # focus mode, controller activity
          'python' 'python-dbus' 'python-gobject' 'python-evdev' 'python-lz4' 'kdialog' 'sudo' 'polkit'
          # anonymous mode
          'tor' 'nftables' 'networkmanager' 'curl' 'xdg-utils'
@@ -66,6 +66,13 @@ package() {
   install -Dm644 $f/monodot-focus.desktop -t "$s/applications"
   install -Dm644 $f/modules-uinput.conf "$pkgdir/usr/lib/modules-load.d/monodot-uinput.conf"
   install -d "$s/kwin/scripts" && cp -r --no-preserve=ownership $f/kwin/monodotfocus "$s/kwin/scripts/"
+
+  # ---- controllers and wheels count as activity: no dimming, lock or sleep while playing ----
+  install -Dm755 gamepad/monodot-gamepad-awake -t "$pkgdir/usr/bin"
+  install -Dm644 gamepad/monodot-gamepad-awake.service -t "$pkgdir/usr/lib/systemd/user"
+  # enabled by the package itself, so upgraded systems get it too
+  install -d "$pkgdir/usr/lib/systemd/user/graphical-session.target.wants"
+  ln -s ../monodot-gamepad-awake.service "$pkgdir/usr/lib/systemd/user/graphical-session.target.wants/monodot-gamepad-awake.service"
 
   # ---- anonymous mode (all traffic through Tor, kill switch) ----
   install -Dm755 anon/bin/monodot-anon anon/bin/monodot-anon-ui -t "$pkgdir/usr/bin"
